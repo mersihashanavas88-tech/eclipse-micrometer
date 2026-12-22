@@ -31,6 +31,9 @@
   const level4Overlay = document.getElementById('level4-overlay');
   const startLevel4Btn = document.getElementById('start-level4-btn');
   const level4HomeBtn = document.getElementById('level4-home-btn');
+  const level5Overlay = document.getElementById('level5-overlay');
+  const startLevel5Btn = document.getElementById('start-level5-btn');
+  const level5HomeBtn = document.getElementById('level5-home-btn');
   const resultEyebrow = document.getElementById('result-eyebrow');
   const resultTitle = document.getElementById('result-title');
   const homeBest = document.getElementById('home-best');
@@ -369,6 +372,7 @@
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
     if (level4Overlay) level4Overlay.classList.add('hidden');
+    if (level5Overlay) level5Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     spawnTransit();
     updateHUD();
@@ -404,6 +408,7 @@
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
     if (level4Overlay) level4Overlay.classList.add('hidden');
+    if (level5Overlay) level5Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     updateHUD();
     showToast('ALIGN RETICLE WITH MOON');
@@ -439,6 +444,7 @@
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
     if (level4Overlay) level4Overlay.classList.add('hidden');
+    if (level5Overlay) level5Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     updateHUD();
     showToast('LOCK ONTO THE SOLAR CORE');
@@ -484,6 +490,7 @@
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
     if (level4Overlay) level4Overlay.classList.add('hidden');
+    if (level5Overlay) level5Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     updateHUD();
     showToast('LOCK ONTO THE ECLIPSE STORM');
@@ -1712,7 +1719,8 @@
       gameoverOverlay.classList.add('hidden');
       level4Overlay.classList.remove('hidden');
     } else {
-      showToast('Level 5 coming soon');
+      gameoverOverlay.classList.add('hidden');
+      level5Overlay.classList.remove('hidden');
     }
   });
 
@@ -1721,6 +1729,17 @@
   startLevel3Btn.addEventListener('click', startLevel3);
 
   startLevel4Btn.addEventListener('click', startLevel4);
+
+  startLevel5Btn.addEventListener('click', () => {
+    playSound('start');
+    showToast('Level 5 – Celestial Convergence ready to begin');
+  });
+
+  level5HomeBtn.addEventListener('click', () => {
+    level5Overlay.classList.add('hidden');
+    mode = 'title';
+    titleOverlay.classList.remove('hidden');
+  });
 
   level4HomeBtn.addEventListener('click', () => {
     level4Overlay.classList.add('hidden');

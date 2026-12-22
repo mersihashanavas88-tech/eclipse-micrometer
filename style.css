@@ -754,6 +754,70 @@ kbd {
   animation: l3Pulse 1.8s ease-in-out infinite;
 }
 
+/* Level 5 Starting Screen */
+.level5-overlay {
+  background: radial-gradient(circle at 50% 42%, rgba(92, 68, 168, 0.36) 0%, rgba(16, 20, 48, 0.94) 56%, #03030a 100%);
+  overflow: hidden;
+}
+
+.level5-panel {
+  position: relative;
+  z-index: 2;
+  border-color: rgba(244, 201, 107, 0.48);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    0 0 40px rgba(94, 242, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.l5-convergence-wrap {
+  position: relative;
+  width: 154px;
+  height: 132px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.l5-energy-ring {
+  position: absolute;
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(94, 242, 255, 0.45);
+  box-shadow: 0 0 24px rgba(94, 242, 255, 0.25), inset 0 0 18px rgba(244, 201, 107, 0.16);
+  animation: l3Pulse 2.8s ease-in-out infinite;
+}
+
+.l5-energy-ring.er2 {
+  width: 146px;
+  height: 146px;
+  border-style: dashed;
+  border-color: rgba(244, 201, 107, 0.45);
+  animation: l3Spin 22s linear infinite;
+}
+
+.l5-sun {
+  position: absolute;
+  left: 24px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #fffdf0 0%, #ffe07d 45%, #f49b2f 85%, #c84f14 100%);
+  box-shadow: 0 0 30px rgba(255, 204, 92, 0.72), 0 0 58px rgba(244, 134, 42, 0.35);
+}
+
+.l5-moon {
+  position: absolute;
+  right: 24px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #f5f9ff 0%, #c6d6ee 48%, #5e749b 100%);
+  box-shadow: 0 0 26px rgba(173, 212, 255, 0.52), 0 0 48px rgba(94, 242, 255, 0.24);
+}
+
 .toast {
   position: absolute;
   bottom: 26px;
