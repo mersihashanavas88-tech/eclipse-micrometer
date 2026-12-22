@@ -35,7 +35,7 @@
   const STORAGE_KEY = 'eclipse_micrometer_best_v1';
 
   const LEVEL_1_LABEL = 'Level 1 – Observatory Tutorial';
-  const LEVEL_1_TARGET_SCORE = 600;
+  const LEVEL_1_TARGET_SCORE = 4000;
 
   // Internal difficulty progression (labels removed from UI)
   const PHASES = [
