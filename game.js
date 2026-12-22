@@ -49,6 +49,8 @@
   const LEVEL_2_TARGET_SCORE = 2500;
   const LEVEL_3_LABEL = 'Level 3 – Solar Resonance';
   const LEVEL_3_TARGET_SCORE = 3200;
+  const LEVEL_4_LABEL = 'Level 4 – Eclipse Storm';
+  const LEVEL_4_TARGET_SCORE = 4000;
 
   // Internal difficulty progression (labels removed from UI)
   const PHASES = [
@@ -128,6 +130,18 @@
     speed: 1.42,
     lockCooldown: 0,
     flareAngle: 0,
+  };
+
+  // Level 4 – Eclipse Storm state
+  const storm = {
+    x: 0,
+    y: 0,
+    r: 34,
+    t: 0,
+    speed: 1.62,
+    lockCooldown: 0,
+    flareAngle: 0,
+    streaks: [],
   };
 
   // Stars & particles & floating callouts
@@ -278,9 +292,11 @@
     hudScore.textContent = String(score);
     hudBest.textContent = String(bestScore);
     hudCombo.textContent = `x${combo}`;
-    hudPhase.textContent = currentLevel === 3
-      ? LEVEL_3_LABEL
-      : (currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL);
+    hudPhase.textContent = currentLevel === 4
+      ? LEVEL_4_LABEL
+      : (currentLevel === 3
+        ? LEVEL_3_LABEL
+        : (currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL));
     pips.forEach((pip, i) => {
       pip.classList.toggle('lost', i >= integrity);
     });
@@ -428,6 +444,51 @@
     showToast('LOCK ONTO THE SOLAR CORE');
   }
 
+  function startLevel4() {
+    ensureAudio();
+    playSound('start');
+    currentLevel = 4;
+    mode = 'playing';
+    score = 0;
+    combo = 1;
+    bestCombo = 1;
+    integrity = 3;
+    measurements = 0;
+    totalErrorUm = 0;
+    particles = [];
+    callouts = [];
+    ripples = [];
+    storm.t = 0;
+    storm.speed = 1.62;
+    storm.r = Math.max(26, Math.min(36, baseRadius * 0.28));
+    storm.x = cx;
+    storm.y = cy;
+    storm.lockCooldown = 0;
+    storm.flareAngle = 0;
+    storm.streaks = [];
+    for (let i = 0; i < 14; i++) {
+      storm.streaks.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        len: 90 + Math.random() * 140,
+        sp: 340 + Math.random() * 320,
+        alpha: 0.2 + Math.random() * 0.35,
+      });
+    }
+    reticle.targetX = cx;
+    reticle.targetY = cy;
+    titleOverlay.classList.add('hidden');
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    if (level2Overlay) level2Overlay.classList.add('hidden');
+    if (level3Overlay) level3Overlay.classList.add('hidden');
+    if (level4Overlay) level4Overlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    updateHUD();
+    showToast('LOCK ONTO THE ECLIPSE STORM');
+  }
+
   function endGame(completed = false) {
     mode = 'gameover';
     if (score > bestScore) {
@@ -440,22 +501,34 @@
     finalCombo.textContent = `x${bestCombo}`;
     finalError.textContent = `${avgErr} µm`;
 
-    const lvlLabel = currentLevel === 3 ? 'Level 3' : (currentLevel === 2 ? 'Level 2' : 'Level 1');
+    const lvlLabel = currentLevel === 4
+      ? 'Level 4'
+      : (currentLevel === 3 ? 'Level 3' : (currentLevel === 2 ? 'Level 2' : 'Level 1'));
     if (completed) {
-      resultEyebrow.textContent = currentLevel === 3
-        ? 'SOLAR RESONANCE COMPLETE'
-        : (currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE');
+      resultEyebrow.textContent = currentLevel === 4
+        ? 'ECLIPSE STORM CONQUERED'
+        : (currentLevel === 3
+          ? 'SOLAR RESONANCE COMPLETE'
+          : (currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE'));
       resultTitle.innerHTML = `${lvlLabel} <span>Completed</span>`;
-      nextLevelBtn.classList.remove('hidden');
-      restartBtn.classList.add('hidden');
+      if (currentLevel === 4) {
+        nextLevelBtn.classList.add('hidden');
+        restartBtn.classList.remove('hidden');
+        restartBtn.textContent = 'Play Level 4 Again';
+      } else {
+        nextLevelBtn.classList.remove('hidden');
+        restartBtn.classList.add('hidden');
+      }
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
       resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
       nextLevelBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
-      restartBtn.textContent = currentLevel === 3
-        ? 'Retry Level 3'
-        : (currentLevel === 2 ? 'Retry Level 2' : 'Retry Level');
+      restartBtn.textContent = currentLevel === 4
+        ? 'Retry Level 4'
+        : (currentLevel === 3
+          ? 'Retry Level 3'
+          : (currentLevel === 2 ? 'Retry Level 2' : 'Retry Level'));
     }
 
     hud.classList.add('hidden');
@@ -629,7 +702,83 @@
     }
   }
 
+  function attemptStormSnap() {
+    if (mode !== 'playing' || storm.lockCooldown > 0) return;
+    ensureAudio();
+
+    const distPx = Math.hypot(reticle.x - storm.x, reticle.y - storm.y);
+    const errorUm = Math.round((distPx / Math.max(1, storm.r)) * 28 * 10) / 10;
+    measurements += 1;
+    totalErrorUm += errorUm;
+    reticle.snapGlow = 1;
+    storm.lockCooldown = 0.24;
+
+    if (distPx <= storm.r * 0.56) {
+      const gained = Math.round(320 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      hitstopTimer = 0.055;
+      shakeMag = 8;
+      flashAlpha = 0.28;
+      flashColor = '#ffe4fa';
+      playSound('perfect');
+      spawnParticles(storm.x, storm.y, 32, '#f4c96b', 100, 330);
+      spawnParticles(storm.x, storm.y, 20, '#c084fc', 70, 250);
+      spawnRipple(storm.x, storm.y, '#c084fc', storm.r * 0.85, storm.r * 2.8);
+      spawnCallout(storm.x, storm.y - storm.r - 12, 'STORM LOCK', `${errorUm.toFixed(1)} µm · +${gained}`, '#f4c96b');
+    } else if (distPx <= storm.r * 1.05) {
+      const gained = Math.round(175 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      shakeMag = 4;
+      playSound('good');
+      spawnParticles(storm.x, storm.y, 18, '#c084fc', 60, 200);
+      spawnRipple(storm.x, storm.y, '#f4c96b', storm.r * 0.7, storm.r * 2.1);
+      spawnCallout(storm.x, storm.y - storm.r - 12, 'ALIGNED', `${errorUm.toFixed(1)} µm · +${gained}`, '#e5c1ff');
+    } else if (distPx <= storm.r * 1.65) {
+      const gained = 50;
+      score += gained;
+      combo = 1;
+      playSound('ok');
+      spawnCallout(reticle.x, reticle.y - 20, 'CORONA', `${errorUm.toFixed(1)} µm · +${gained}`, '#d6e0ff');
+    } else {
+      integrity -= 1;
+      combo = 1;
+      shakeMag = 11;
+      flashAlpha = 0.26;
+      flashColor = '#ff6b7a';
+      playSound('miss');
+      spawnRipple(reticle.x, reticle.y, '#ff6b7a', 18, 96);
+      spawnCallout(reticle.x, reticle.y - 16, `OFF BY ${errorUm.toFixed(1)} µm`, 'INTEGRITY -1', '#ff6b7a');
+      updateHUD();
+      if (integrity <= 0) {
+        setTimeout(() => {
+          if (mode === 'playing' && integrity <= 0) endGame(false);
+        }, 380);
+      }
+      return;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    updateHUD();
+
+    if (score >= LEVEL_4_TARGET_SCORE) {
+      setTimeout(() => {
+        if (mode === 'playing' && currentLevel === 4) endGame(true);
+      }, 420);
+    }
+  }
+
   function attemptSnap() {
+    if (currentLevel === 4) {
+      attemptStormSnap();
+      return;
+    }
     if (currentLevel === 3) {
       attemptSolarSnap();
       return;
@@ -720,13 +869,15 @@
     }
 
     // Keyboard reticle nudge
-    const moveSpeed = currentLevel === 3 ? 400 : (currentLevel === 2 ? 380 : 340);
+    const moveSpeed = currentLevel === 4
+      ? 420
+      : (currentLevel === 3 ? 400 : (currentLevel === 2 ? 380 : 340));
     if (keys.left) reticle.targetX -= moveSpeed * dt;
     if (keys.right) reticle.targetX += moveSpeed * dt;
     if (keys.up) reticle.targetY -= moveSpeed * dt;
     if (keys.down) reticle.targetY += moveSpeed * dt;
 
-    const maxOff = (currentLevel === 2 || currentLevel === 3)
+    const maxOff = (currentLevel === 2 || currentLevel === 3 || currentLevel === 4)
       ? Math.min(width, height) * 0.44
       : baseRadius * 1.4;
     reticle.targetX = Math.max(cx - maxOff, Math.min(cx + maxOff, reticle.targetX));
@@ -748,6 +899,32 @@
       transit.progress = Math.sin(elapsed * 0.45) * 0.85;
       transit.sunRadius = baseRadius * 0.78;
       transit.moonRadius = transit.sunRadius * 0.96;
+    } else if (mode === 'playing' && currentLevel === 4) {
+      // Dynamic moving eclipse + sweeping cosmic storm streaks
+      const speedBoost = 1 + Math.min(0.85, score / 4200);
+      storm.t += dt * storm.speed * speedBoost;
+      storm.flareAngle += dt * 2.1;
+      storm.lockCooldown = Math.max(0, storm.lockCooldown - dt);
+      const ampX = Math.min(width * 0.36, baseRadius * 2.45);
+      const ampY = Math.min(height * 0.27, baseRadius * 1.65);
+      storm.x = cx + Math.sin(storm.t * 1.45) * ampX;
+      storm.y = cy - baseRadius * 0.08 + Math.sin(storm.t * 2.38) * ampY;
+
+      for (const s of storm.streaks) {
+        s.x += s.sp * dt;
+        s.y -= s.sp * 0.32 * dt;
+        if (s.x - s.len > width + 40 || s.y < -40) {
+          s.x = -s.len - Math.random() * 140;
+          s.y = Math.random() * (height + 160);
+        }
+      }
+
+      const distPx = Math.hypot(reticle.x - storm.x, reticle.y - storm.y);
+      const drift = Math.round((distPx / Math.max(1, storm.r)) * 28 * 10) / 10;
+      hudDrift.textContent = `${drift.toFixed(1)} µm`;
+      if (distPx <= storm.r * 0.56) hudDrift.style.color = '#f4c96b';
+      else if (distPx <= storm.r * 1.05) hudDrift.style.color = '#c084fc';
+      else hudDrift.style.color = '#d6e0ff';
     } else if (mode === 'playing' && currentLevel === 3) {
       // Faster, dynamic solar orbit for Level 3
       const speedBoost = 1 + Math.min(0.75, score / 3400);
@@ -1107,6 +1284,82 @@
     ctx.restore();
   }
 
+  function drawEclipseStormTarget() {
+    // Cosmic storm streaks
+    ctx.save();
+    for (const s of storm.streaks) {
+      const grad = ctx.createLinearGradient(s.x, s.y, s.x - s.len, s.y + s.len * 0.32);
+      grad.addColorStop(0, `rgba(255, 224, 150, ${s.alpha.toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(180, 120, 255, ${(s.alpha * 0.7).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(94, 242, 255, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.len, s.y + s.len * 0.32);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const { x, y, r, flareAngle } = storm;
+    const dist = Math.hypot(reticle.x - x, reticle.y - y);
+    const aligned = Math.max(0, 1 - dist / (r * 1.7));
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Stormy corona aura
+    const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r * (2.7 + aligned * 0.65));
+    halo.addColorStop(0, `rgba(255, 228, 168, ${(0.62 + aligned * 0.28).toFixed(3)})`);
+    halo.addColorStop(0.4, `rgba(255, 118, 88, ${(0.32 + aligned * 0.2).toFixed(3)})`);
+    halo.addColorStop(0.7, `rgba(164, 96, 255, ${(0.18 + aligned * 0.14).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(5, 7, 14, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (2.7 + aligned * 0.65), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright corona ring
+    ctx.strokeStyle = aligned > 0.6 ? '#fff2c2' : 'rgba(255, 214, 128, 0.85)';
+    ctx.lineWidth = 3 + aligned * 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Eclipse dark lunar core
+    const core = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r);
+    core.addColorStop(0, '#1c1834');
+    core.addColorStop(0.75, '#070512');
+    core.addColorStop(1, '#020206');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Orbiting diamond-ring glint
+    const dx = Math.cos(flareAngle) * (r + 2);
+    const dy = Math.sin(flareAngle) * (r + 2);
+    const dg = ctx.createRadialGradient(dx, dy, 1, dx, dy, 22);
+    dg.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+    dg.addColorStop(0.4, 'rgba(244, 201, 107, 0.58)');
+    dg.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lock-on dashed ring
+    ctx.strokeStyle = aligned > 0.6 ? '#f4c96b' : 'rgba(192, 132, 252, 0.62)';
+    ctx.lineWidth = aligned > 0.6 ? 2.4 : 1.4;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.restore();
+  }
+
   function drawSolarTarget() {
     const { x, y, r, flareAngle } = solar;
     const dist = Math.hypot(reticle.x - x, reticle.y - y);
@@ -1371,7 +1624,9 @@
     ctx.clearRect(-20, -20, width + 40, height + 40);
     drawStars();
     drawObservatoryScene();
-    if (mode === 'playing' && currentLevel === 3) {
+    if (mode === 'playing' && currentLevel === 4) {
+      drawEclipseStormTarget();
+    } else if (mode === 'playing' && currentLevel === 3) {
       drawSolarTarget();
     } else if (mode === 'playing' && currentLevel === 2) {
       drawLunarTarget();
@@ -1447,7 +1702,8 @@
 
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', () => {
-    if (currentLevel === 3) startLevel3();
+    if (currentLevel === 4) startLevel4();
+    else if (currentLevel === 3) startLevel3();
     else if (currentLevel === 2) startLevel2();
     else startGame();
   });
@@ -1468,10 +1724,7 @@
 
   startLevel3Btn.addEventListener('click', startLevel3);
 
-  startLevel4Btn.addEventListener('click', () => {
-    playSound('start');
-    showToast('Level 4 – Eclipse Storm ready to begin');
-  });
+  startLevel4Btn.addEventListener('click', startLevel4);
 
   level4HomeBtn.addEventListener('click', () => {
     level4Overlay.classList.add('hidden');
