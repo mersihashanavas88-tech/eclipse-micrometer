@@ -22,6 +22,9 @@
   const controlsBtn = document.getElementById('controls-btn');
   const restartBtn = document.getElementById('restart-btn');
   const nextLevelBtn = document.getElementById('next-level-btn');
+  const level2Overlay = document.getElementById('level2-overlay');
+  const startLevel2Btn = document.getElementById('start-level2-btn');
+  const level2HomeBtn = document.getElementById('level2-home-btn');
   const resultEyebrow = document.getElementById('result-eyebrow');
   const resultTitle = document.getElementById('result-title');
   const homeBest = document.getElementById('home-best');
@@ -312,6 +315,7 @@
     howOverlay.classList.add('hidden');
     controlsOverlay.classList.add('hidden');
     gameoverOverlay.classList.add('hidden');
+    if (level2Overlay) level2Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     spawnTransit();
     updateHUD();
@@ -1034,7 +1038,19 @@
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
   nextLevelBtn.addEventListener('click', () => {
-    showToast('Level 2 coming soon');
+    gameoverOverlay.classList.add('hidden');
+    level2Overlay.classList.remove('hidden');
+  });
+
+  startLevel2Btn.addEventListener('click', () => {
+    playSound('start');
+    showToast('Level 2 – Lunar Alignment ready to begin');
+  });
+
+  level2HomeBtn.addEventListener('click', () => {
+    level2Overlay.classList.add('hidden');
+    mode = 'title';
+    titleOverlay.classList.remove('hidden');
   });
 
   howBtn.addEventListener('click', () => {
