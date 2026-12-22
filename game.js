@@ -25,6 +25,9 @@
   const level2Overlay = document.getElementById('level2-overlay');
   const startLevel2Btn = document.getElementById('start-level2-btn');
   const level2HomeBtn = document.getElementById('level2-home-btn');
+  const level3Overlay = document.getElementById('level3-overlay');
+  const startLevel3Btn = document.getElementById('start-level3-btn');
+  const level3HomeBtn = document.getElementById('level3-home-btn');
   const resultEyebrow = document.getElementById('result-eyebrow');
   const resultTitle = document.getElementById('result-title');
   const homeBest = document.getElementById('home-best');
@@ -330,6 +333,7 @@
     controlsOverlay.classList.add('hidden');
     gameoverOverlay.classList.add('hidden');
     if (level2Overlay) level2Overlay.classList.add('hidden');
+    if (level3Overlay) level3Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     spawnTransit();
     updateHUD();
@@ -363,6 +367,7 @@
     controlsOverlay.classList.add('hidden');
     gameoverOverlay.classList.add('hidden');
     if (level2Overlay) level2Overlay.classList.add('hidden');
+    if (level3Overlay) level3Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     updateHUD();
     showToast('ALIGN RETICLE WITH MOON');
@@ -1230,12 +1235,24 @@
     if (currentLevel === 1) {
       gameoverOverlay.classList.add('hidden');
       level2Overlay.classList.remove('hidden');
-    } else {
-      showToast('Level 3 coming soon');
+    } else if (currentLevel === 2) {
+      gameoverOverlay.classList.add('hidden');
+      level3Overlay.classList.remove('hidden');
     }
   });
 
   startLevel2Btn.addEventListener('click', startLevel2);
+
+  startLevel3Btn.addEventListener('click', () => {
+    playSound('start');
+    showToast('Level 3 – Solar Resonance ready to begin');
+  });
+
+  level3HomeBtn.addEventListener('click', () => {
+    level3Overlay.classList.add('hidden');
+    mode = 'title';
+    titleOverlay.classList.remove('hidden');
+  });
 
   level2HomeBtn.addEventListener('click', () => {
     level2Overlay.classList.add('hidden');

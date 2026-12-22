@@ -571,6 +571,95 @@ kbd {
   max-width: 220px;
 }
 
+/* Level 3 Starting Screen */
+.level3-overlay {
+  background: radial-gradient(circle at 50% 38%, rgba(120, 58, 18, 0.45) 0%, rgba(16, 8, 12, 0.94) 64%, #040307 100%);
+  overflow: hidden;
+}
+
+.level3-panel {
+  position: relative;
+  z-index: 2;
+  border-color: rgba(244, 184, 72, 0.42);
+}
+
+.l3-sun-wrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.l3-sun {
+  position: relative;
+  z-index: 2;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #fffdf0 0%, #ffe07d 38%, #f49b2f 75%, #c84f14 100%);
+  box-shadow:
+    0 0 32px rgba(255, 204, 92, 0.72),
+    0 0 70px rgba(244, 134, 42, 0.44),
+    inset 0 0 18px rgba(255, 248, 210, 0.75);
+  animation: l3Pulse 2.8s ease-in-out infinite;
+}
+
+.l3-flare {
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  border-radius: 42% 58% 48% 52% / 55% 44% 56% 45%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 198, 76, 0.48),
+    rgba(244, 108, 34, 0.08),
+    rgba(255, 224, 132, 0.5),
+    rgba(244, 108, 34, 0.06),
+    rgba(255, 198, 76, 0.48)
+  );
+  filter: blur(5px);
+  animation: l3Spin 12s linear infinite;
+}
+
+.l3-flare.f2 {
+  width: 128px;
+  height: 128px;
+  opacity: 0.65;
+  animation-direction: reverse;
+  animation-duration: 18s;
+}
+
+.l3-flare.f3 {
+  width: 102px;
+  height: 102px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 214, 118, 0.52);
+  background: none;
+  filter: none;
+  animation: l3Pulse 2.8s ease-in-out infinite reverse;
+}
+
+.l3-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed rgba(244, 201, 107, 0.45);
+  transform: rotate(16deg);
+}
+
+@keyframes l3Spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes l3Pulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
 .toast {
   position: absolute;
   bottom: 26px;
