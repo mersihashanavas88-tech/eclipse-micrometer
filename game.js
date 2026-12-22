@@ -24,6 +24,7 @@
   const howBtn = document.getElementById('how-btn');
   const controlsBtn = document.getElementById('controls-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const resultHomeBtn = document.getElementById('result-home-btn');
   const nextLevelBtn = document.getElementById('next-level-btn');
   const level2Overlay = document.getElementById('level2-overlay');
   const startLevel2Btn = document.getElementById('start-level2-btn');
@@ -589,7 +590,7 @@
         : (currentLevel === 3 ? 'Level 3' : (currentLevel === 2 ? 'Level 2' : 'Level 1')));
     if (completed) {
       resultEyebrow.textContent = currentLevel === 5
-        ? 'CELESTIAL CONVERGENCE COMPLETE'
+        ? 'GAME COMPLETED!'
         : (currentLevel === 4
           ? 'ECLIPSE STORM CONQUERED'
           : (currentLevel === 3
@@ -599,16 +600,19 @@
       if (currentLevel === 5) {
         nextLevelBtn.classList.add('hidden');
         restartBtn.classList.remove('hidden');
-        restartBtn.textContent = 'Play Level 5 Again';
+        restartBtn.textContent = 'Play Again';
+        if (resultHomeBtn) resultHomeBtn.classList.remove('hidden');
       } else {
         nextLevelBtn.classList.remove('hidden');
         restartBtn.classList.add('hidden');
+        if (resultHomeBtn) resultHomeBtn.classList.add('hidden');
       }
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
       resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
       nextLevelBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
+      if (resultHomeBtn) resultHomeBtn.classList.add('hidden');
       restartBtn.textContent = currentLevel === 5
         ? 'Retry Level 5'
         : (currentLevel === 4
@@ -1998,6 +2002,7 @@
   });
 
   if (homeBtn) homeBtn.addEventListener('click', goHome);
+  if (resultHomeBtn) resultHomeBtn.addEventListener('click', goHome);
 
   levelPills.forEach((pill) => {
     pill.addEventListener('click', () => {
