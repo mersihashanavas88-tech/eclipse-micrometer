@@ -47,16 +47,67 @@
     <!-- Title Overlay -->
     <div id="title-overlay" class="overlay">
       <div class="panel title-panel">
-        <div class="eyebrow">ASTRONOMICAL PRECISION INSTRUMENT</div>
+        <div class="emblem" aria-hidden="true">
+          <span class="emblem-ring"></span>
+          <span class="emblem-core"></span>
+        </div>
+        <div class="eyebrow">ROYAL OBSERVATORY · INSTRUMENT IV</div>
         <h1>ECLIPSE<br /><span>MICROMETER</span></h1>
         <p class="tagline">
           Align the vernier caliper to the solar eclipse axis and snap your measurement at totality.
         </p>
-        <div class="controls-strip">
-          <span><kbd>MOVE</kbd> Tune Reticle</span>
-          <span><kbd>CLICK</kbd> / <kbd>SPACE</kbd> Lock Measurement</span>
+        <div class="menu-actions">
+          <button id="start-btn" class="primary-btn" type="button">PLAY GAME</button>
+          <div class="secondary-actions">
+            <button id="how-btn" class="secondary-btn" type="button">HOW TO PLAY</button>
+            <button id="controls-btn" class="secondary-btn" type="button">CONTROLS</button>
+          </div>
         </div>
-        <button id="start-btn" class="primary-btn" type="button">BEGIN OBSERVATION</button>
+        <div class="home-footer">
+          <span>BEST RECORD: <strong id="home-best">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- How to Play Modal -->
+    <div id="how-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="how-title">
+      <div class="panel info-panel">
+        <div class="eyebrow">OBSERVATION GUIDE</div>
+        <h2 id="how-title" class="modal-heading">HOW TO <span>PLAY</span></h2>
+        <ul class="info-list">
+          <li><strong>Track the Transit:</strong> A lunar disc glides across the Sun along the dashed orbital axis.</li>
+          <li><strong>Align the Vernier:</strong> Center your cyan micrometer reticle over the solar disc to minimize drift (<code>µm</code>).</li>
+          <li><strong>Snap at Totality:</strong> Lock your measurement when the Moon eclipses the Sun for a <em>TOTALITY</em> burst and combo bonus.</li>
+          <li><strong>Protect Integrity:</strong> You have 3 calibration pips. Missing a transit or snapping too far off costs 1 pip.</li>
+        </ul>
+        <button class="primary-btn modal-close" data-close="how-overlay" type="button">BACK TO OBSERVATORY</button>
+      </div>
+    </div>
+
+    <!-- Controls Modal -->
+    <div id="controls-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">
+      <div class="panel info-panel">
+        <div class="eyebrow">INSTRUMENT BINDINGS</div>
+        <h2 id="controls-title" class="modal-heading"><span>CONTROLS</span></h2>
+        <div class="controls-list">
+          <div class="control-row">
+            <span class="control-action">Move Reticle</span>
+            <span class="control-keys"><kbd>MOUSE</kbd> / <kbd>WASD</kbd> / <kbd>ARROWS</kbd></span>
+          </div>
+          <div class="control-row">
+            <span class="control-action">Lock Measurement</span>
+            <span class="control-keys"><kbd>CLICK</kbd> / <kbd>SPACE</kbd></span>
+          </div>
+          <div class="control-row">
+            <span class="control-action">Quick Start</span>
+            <span class="control-keys"><kbd>ENTER</kbd></span>
+          </div>
+          <div class="control-row">
+            <span class="control-action">Close Panel</span>
+            <span class="control-keys"><kbd>ESC</kbd></span>
+          </div>
+        </div>
+        <button class="primary-btn modal-close" data-close="controls-overlay" type="button">BACK TO OBSERVATORY</button>
       </div>
     </div>
 

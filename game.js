@@ -14,9 +14,15 @@
   const pips = Array.from(document.querySelectorAll('.pip'));
   const muteBtn = document.getElementById('mute-btn');
   const titleOverlay = document.getElementById('title-overlay');
+  const howOverlay = document.getElementById('how-overlay');
+  const controlsOverlay = document.getElementById('controls-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
   const startBtn = document.getElementById('start-btn');
+  const howBtn = document.getElementById('how-btn');
+  const controlsBtn = document.getElementById('controls-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const homeBest = document.getElementById('home-best');
+  const modalCloseButtons = Array.from(document.querySelectorAll('.modal-close'));
   const finalScore = document.getElementById('final-score');
   const finalBest = document.getElementById('final-best');
   const finalCombo = document.getElementById('final-combo');
@@ -296,6 +302,8 @@
     reticle.targetX = cx;
     reticle.targetY = cy;
     titleOverlay.classList.add('hidden');
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
     gameoverOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
     spawnTransit();
@@ -771,8 +779,32 @@
     if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
   });
 
+  function closeModals() {
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
+    if (mode === 'title') titleOverlay.classList.remove('hidden');
+  }
+
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
+
+  howBtn.addEventListener('click', () => {
+    titleOverlay.classList.add('hidden');
+    howOverlay.classList.remove('hidden');
+  });
+
+  controlsBtn.addEventListener('click', () => {
+    titleOverlay.classList.add('hidden');
+    controlsOverlay.classList.remove('hidden');
+  });
+
+  modalCloseButtons.forEach((btn) => {
+    btn.addEventListener('click', closeModals);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') closeModals();
+  });
 
   muteBtn.addEventListener('click', () => {
     muted = !muted;
@@ -782,5 +814,6 @@
   // Boot
   resize();
   hudBest.textContent = String(bestScore);
+  if (homeBest) homeBest.textContent = String(bestScore);
   requestAnimationFrame(loop);
 })();
