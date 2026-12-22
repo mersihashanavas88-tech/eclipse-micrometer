@@ -8,6 +8,7 @@
   const hud = document.getElementById('hud');
   const hudScore = document.getElementById('hud-score');
   const hudBest = document.getElementById('hud-best');
+  const hudRemaining = document.getElementById('hud-remaining');
   const hudCombo = document.getElementById('hud-combo');
   const hudPhase = document.getElementById('hud-phase');
   const hudDrift = document.getElementById('hud-drift');
@@ -56,6 +57,16 @@
   const LEVEL_3_TARGET_SCORE = 3200;
   const LEVEL_4_LABEL = 'Level 4 – Eclipse Storm';
   const LEVEL_4_TARGET_SCORE = 4000;
+  const LEVEL_5_LABEL = 'Level 5 – Celestial Convergence';
+  const LEVEL_5_TARGET_SCORE = 5000;
+
+  function getTargetScoreForLevel(lvl) {
+    if (lvl === 2) return LEVEL_2_TARGET_SCORE;
+    if (lvl === 3) return LEVEL_3_TARGET_SCORE;
+    if (lvl === 4) return LEVEL_4_TARGET_SCORE;
+    if (lvl === 5) return LEVEL_5_TARGET_SCORE;
+    return LEVEL_1_TARGET_SCORE;
+  }
 
   // Internal difficulty progression (labels removed from UI)
   const PHASES = [
@@ -294,14 +305,19 @@
   }
 
   function updateHUD() {
+    const target = getTargetScoreForLevel(currentLevel);
+    const remaining = Math.max(0, target - score);
     hudScore.textContent = String(score);
-    hudBest.textContent = String(bestScore);
+    hudBest.textContent = String(target);
+    if (hudRemaining) hudRemaining.textContent = String(remaining);
     hudCombo.textContent = `x${combo}`;
-    hudPhase.textContent = currentLevel === 4
-      ? LEVEL_4_LABEL
-      : (currentLevel === 3
-        ? LEVEL_3_LABEL
-        : (currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL));
+    hudPhase.textContent = currentLevel === 5
+      ? LEVEL_5_LABEL
+      : (currentLevel === 4
+        ? LEVEL_4_LABEL
+        : (currentLevel === 3
+          ? LEVEL_3_LABEL
+          : (currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL)));
     pips.forEach((pip, i) => {
       pip.classList.toggle('lost', i >= integrity);
     });
