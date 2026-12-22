@@ -39,6 +39,8 @@
 
   const LEVEL_1_LABEL = 'Level 1 – Observatory Tutorial';
   const LEVEL_1_TARGET_SCORE = 4000;
+  const LEVEL_2_LABEL = 'Level 2 – Lunar Alignment';
+  const LEVEL_2_TARGET_SCORE = 2500;
 
   // Internal difficulty progression (labels removed from UI)
   const PHASES = [
@@ -49,6 +51,7 @@
   ];
 
   // State
+  let currentLevel = 1; // 1 = Observatory Tutorial, 2 = Lunar Alignment
   let width = 0;
   let height = 0;
   let dpr = 1;
@@ -96,6 +99,16 @@
     locked: false,
     lockTimer: 0,
     offsetY: 0,
+  };
+
+  // Level 2 – Lunar Alignment state
+  const lunar = {
+    x: 0,
+    y: 0,
+    r: 44,
+    t: 0,
+    speed: 1.18,
+    lockCooldown: 0,
   };
 
   // Stars & particles & floating callouts
@@ -246,7 +259,7 @@
     hudScore.textContent = String(score);
     hudBest.textContent = String(bestScore);
     hudCombo.textContent = `x${combo}`;
-    hudPhase.textContent = LEVEL_1_LABEL;
+    hudPhase.textContent = currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL;
     pips.forEach((pip, i) => {
       pip.classList.toggle('lost', i >= integrity);
     });
@@ -298,6 +311,7 @@
   function startGame() {
     ensureAudio();
     playSound('start');
+    currentLevel = 1;
     mode = 'playing';
     score = 0;
     combo = 1;
@@ -322,6 +336,38 @@
     showToast('SNAP AT TOTALITY');
   }
 
+  function startLevel2() {
+    ensureAudio();
+    playSound('start');
+    currentLevel = 2;
+    mode = 'playing';
+    score = 0;
+    combo = 1;
+    bestCombo = 1;
+    integrity = 3;
+    measurements = 0;
+    totalErrorUm = 0;
+    particles = [];
+    callouts = [];
+    ripples = [];
+    lunar.t = 0;
+    lunar.speed = 1.18;
+    lunar.r = Math.max(32, Math.min(46, baseRadius * 0.36));
+    lunar.x = cx;
+    lunar.y = cy;
+    lunar.lockCooldown = 0;
+    reticle.targetX = cx;
+    reticle.targetY = cy;
+    titleOverlay.classList.add('hidden');
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    if (level2Overlay) level2Overlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    updateHUD();
+    showToast('ALIGN RETICLE WITH MOON');
+  }
+
   function endGame(completed = false) {
     mode = 'gameover';
     if (score > bestScore) {
@@ -334,17 +380,24 @@
     finalCombo.textContent = `x${bestCombo}`;
     finalError.textContent = `${avgErr} µm`;
 
+    const lvlLabel = currentLevel === 2 ? 'Level 2' : 'Level 1';
     if (completed) {
-      resultEyebrow.textContent = 'TUTORIAL COMPLETE';
-      resultTitle.innerHTML = 'Level 1 <span>Completed</span>';
-      nextLevelBtn.classList.remove('hidden');
-      restartBtn.classList.add('hidden');
+      resultEyebrow.textContent = currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE';
+      resultTitle.innerHTML = `${lvlLabel} <span>Completed</span>`;
+      if (currentLevel === 1) {
+        nextLevelBtn.classList.remove('hidden');
+        restartBtn.classList.add('hidden');
+      } else {
+        nextLevelBtn.classList.add('hidden');
+        restartBtn.classList.remove('hidden');
+        restartBtn.textContent = 'Play Again';
+      }
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
-      resultTitle.innerHTML = 'Level 1 <span>Failed</span>';
+      resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
       nextLevelBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
-      restartBtn.textContent = 'Retry Level';
+      restartBtn.textContent = currentLevel === 2 ? 'Retry Level 2' : 'Retry Level';
     }
 
     hud.classList.add('hidden');
@@ -374,7 +427,83 @@
     }
   }
 
+  function attemptLunarSnap() {
+    if (mode !== 'playing' || lunar.lockCooldown > 0) return;
+    ensureAudio();
+
+    const distPx = Math.hypot(reticle.x - lunar.x, reticle.y - lunar.y);
+    const errorUm = Math.round((distPx / Math.max(1, lunar.r)) * 28 * 10) / 10;
+    measurements += 1;
+    totalErrorUm += errorUm;
+    reticle.snapGlow = 1;
+    lunar.lockCooldown = 0.28;
+
+    if (distPx <= lunar.r * 0.62) {
+      const gained = Math.round(240 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      hitstopTimer = 0.05;
+      shakeMag = 6;
+      flashAlpha = 0.24;
+      flashColor = '#cfe8ff';
+      playSound('perfect');
+      spawnParticles(lunar.x, lunar.y, 28, '#cfe8ff', 80, 290);
+      spawnParticles(lunar.x, lunar.y, 16, '#5ef2ff', 50, 200);
+      spawnRipple(lunar.x, lunar.y, '#5ef2ff', lunar.r * 0.8, lunar.r * 2.5);
+      spawnCallout(lunar.x, lunar.y - lunar.r - 10, 'LUNAR LOCK', `${errorUm.toFixed(1)} µm · +${gained}`, '#5ef2ff');
+    } else if (distPx <= lunar.r * 1.15) {
+      const gained = Math.round(135 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      shakeMag = 3;
+      playSound('good');
+      spawnParticles(lunar.x, lunar.y, 14, '#5ef2ff', 50, 170);
+      spawnRipple(lunar.x, lunar.y, '#d6e0ff', lunar.r * 0.7, lunar.r * 1.9);
+      spawnCallout(lunar.x, lunar.y - lunar.r - 10, 'ALIGNED', `${errorUm.toFixed(1)} µm · +${gained}`, '#cfe8ff');
+    } else if (distPx <= lunar.r * 1.85) {
+      const gained = 40;
+      score += gained;
+      combo = 1;
+      playSound('ok');
+      spawnCallout(reticle.x, reticle.y - 20, 'GRAZE', `${errorUm.toFixed(1)} µm · +${gained}`, '#d6e0ff');
+    } else {
+      integrity -= 1;
+      combo = 1;
+      shakeMag = 9;
+      flashAlpha = 0.22;
+      flashColor = '#ff6b7a';
+      playSound('miss');
+      spawnRipple(reticle.x, reticle.y, '#ff6b7a', 18, 86);
+      spawnCallout(reticle.x, reticle.y - 16, `OFF BY ${errorUm.toFixed(1)} µm`, 'INTEGRITY -1', '#ff6b7a');
+      updateHUD();
+      if (integrity <= 0) {
+        setTimeout(() => {
+          if (mode === 'playing' && integrity <= 0) endGame(false);
+        }, 380);
+      }
+      return;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    updateHUD();
+
+    if (score >= LEVEL_2_TARGET_SCORE) {
+      setTimeout(() => {
+        if (mode === 'playing' && currentLevel === 2) endGame(true);
+      }, 420);
+    }
+  }
+
   function attemptSnap() {
+    if (currentLevel === 2) {
+      attemptLunarSnap();
+      return;
+    }
     if (mode !== 'playing' || transit.locked) return;
     ensureAudio();
 
@@ -457,13 +586,13 @@
     }
 
     // Keyboard reticle nudge
-    const moveSpeed = 340;
+    const moveSpeed = currentLevel === 2 ? 380 : 340;
     if (keys.left) reticle.targetX -= moveSpeed * dt;
     if (keys.right) reticle.targetX += moveSpeed * dt;
     if (keys.up) reticle.targetY -= moveSpeed * dt;
     if (keys.down) reticle.targetY += moveSpeed * dt;
 
-    const maxOff = baseRadius * 1.4;
+    const maxOff = currentLevel === 2 ? Math.min(width, height) * 0.44 : baseRadius * 1.4;
     reticle.targetX = Math.max(cx - maxOff, Math.min(cx + maxOff, reticle.targetX));
     reticle.targetY = Math.max(cy - maxOff, Math.min(cy + maxOff, reticle.targetY));
 
@@ -483,6 +612,22 @@
       transit.progress = Math.sin(elapsed * 0.45) * 0.85;
       transit.sunRadius = baseRadius * 0.78;
       transit.moonRadius = transit.sunRadius * 0.96;
+    } else if (mode === 'playing' && currentLevel === 2) {
+      // Slightly harder moving moon on a smooth lissajous orbit
+      const speedBoost = 1 + Math.min(0.65, score / 3200);
+      lunar.t += dt * lunar.speed * speedBoost;
+      lunar.lockCooldown = Math.max(0, lunar.lockCooldown - dt);
+      const ampX = Math.min(width * 0.31, baseRadius * 2.15);
+      const ampY = Math.min(height * 0.22, baseRadius * 1.38);
+      lunar.x = cx + Math.sin(lunar.t * 1.15) * ampX;
+      lunar.y = cy - baseRadius * 0.12 + Math.sin(lunar.t * 2.05) * ampY;
+
+      const distPx = Math.hypot(reticle.x - lunar.x, reticle.y - lunar.y);
+      const drift = Math.round((distPx / Math.max(1, lunar.r)) * 28 * 10) / 10;
+      hudDrift.textContent = `${drift.toFixed(1)} µm`;
+      if (distPx <= lunar.r * 0.62) hudDrift.style.color = '#f4c96b';
+      else if (distPx <= lunar.r * 1.15) hudDrift.style.color = '#5ef2ff';
+      else hudDrift.style.color = '#d6e0ff';
     } else if (mode === 'playing') {
       if (transit.locked) {
         transit.lockTimer -= dt;
@@ -809,6 +954,49 @@
     ctx.restore();
   }
 
+  function drawLunarTarget() {
+    const { x, y, r } = lunar;
+    const dist = Math.hypot(reticle.x - x, reticle.y - y);
+    const aligned = Math.max(0, 1 - dist / (r * 1.8));
+
+    // Soft silver-cyan lunar halo
+    const halo = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * (2.1 + aligned * 0.5));
+    halo.addColorStop(0, `rgba(214, 234, 255, ${(0.34 + aligned * 0.28).toFixed(3)})`);
+    halo.addColorStop(0.5, `rgba(94, 242, 255, ${(0.14 + aligned * 0.16).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(5, 7, 14, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, y, r * (2.1 + aligned * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Moon body
+    const body = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.12, x, y, r);
+    body.addColorStop(0, '#f5f9ff');
+    body.addColorStop(0.55, '#c2d4ee');
+    body.addColorStop(1, '#506488');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle craters
+    ctx.fillStyle = 'rgba(58, 76, 108, 0.36)';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.26, y - r * 0.18, r * 0.2, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.28, y + r * 0.16, r * 0.14, 0, Math.PI * 2);
+    ctx.arc(x - r * 0.12, y + r * 0.32, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lock-on ring indicator
+    ctx.strokeStyle = aligned > 0.65 ? '#f4c96b' : 'rgba(94, 242, 255, 0.48)';
+    ctx.lineWidth = aligned > 0.65 ? 2.4 : 1.4;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(x, y, r + 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   function drawSunAndMoon() {
     const sr = transit.sunRadius;
     const moon = getMoonPos();
@@ -967,8 +1155,12 @@
     ctx.clearRect(-20, -20, width + 40, height + 40);
     drawStars();
     drawObservatoryScene();
-    drawInstrumentRing();
-    drawSunAndMoon();
+    if (mode === 'playing' && currentLevel === 2) {
+      drawLunarTarget();
+    } else {
+      drawInstrumentRing();
+      drawSunAndMoon();
+    }
     drawReticle();
     drawEffects();
 
@@ -1036,16 +1228,16 @@
   }
 
   startBtn.addEventListener('click', startGame);
-  restartBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', () => {
+    if (currentLevel === 2) startLevel2();
+    else startGame();
+  });
   nextLevelBtn.addEventListener('click', () => {
     gameoverOverlay.classList.add('hidden');
     level2Overlay.classList.remove('hidden');
   });
 
-  startLevel2Btn.addEventListener('click', () => {
-    playSound('start');
-    showToast('Level 2 – Lunar Alignment ready to begin');
-  });
+  startLevel2Btn.addEventListener('click', startLevel2);
 
   level2HomeBtn.addEventListener('click', () => {
     level2Overlay.classList.add('hidden');
