@@ -395,6 +395,21 @@ h2 span {
   transform: translateY(1px) scale(0.97);
 }
 
+.home-howto {
+  margin-top: 16px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(94, 242, 255, 0.16);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.home-howto strong {
+  color: var(--cyan);
+}
+
 .home-footer {
   margin-top: 22px;
   padding-top: 14px;
