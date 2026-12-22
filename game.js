@@ -21,6 +21,9 @@
   const howBtn = document.getElementById('how-btn');
   const controlsBtn = document.getElementById('controls-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const nextLevelBtn = document.getElementById('next-level-btn');
+  const resultEyebrow = document.getElementById('result-eyebrow');
+  const resultTitle = document.getElementById('result-title');
   const homeBest = document.getElementById('home-best');
   const modalCloseButtons = Array.from(document.querySelectorAll('.modal-close'));
   const finalScore = document.getElementById('final-score');
@@ -31,11 +34,15 @@
 
   const STORAGE_KEY = 'eclipse_micrometer_best_v1';
 
+  const LEVEL_1_LABEL = 'Level 1 – Observatory Tutorial';
+  const LEVEL_1_TARGET_SCORE = 600;
+
+  // Internal difficulty progression (labels removed from UI)
   const PHASES = [
-    { name: 'PHASE I · FIRST CONTACT', minScore: 0, speed: 0.72, driftAmp: 0.14, moonScale: 0.96 },
-    { name: 'PHASE II · ANNULAR DRIFT', minScore: 600, speed: 0.92, driftAmp: 0.24, moonScale: 0.88 },
-    { name: 'PHASE III · CORONA FLARE', minScore: 1500, speed: 1.14, driftAmp: 0.34, moonScale: 0.92 },
-    { name: 'PHASE IV · SYZYGY STORM', minScore: 2800, speed: 1.38, driftAmp: 0.42, moonScale: 0.84 },
+    { minScore: 0, speed: 0.72, driftAmp: 0.14, moonScale: 0.96 },
+    { minScore: 600, speed: 0.92, driftAmp: 0.24, moonScale: 0.88 },
+    { minScore: 1500, speed: 1.14, driftAmp: 0.34, moonScale: 0.92 },
+    { minScore: 2800, speed: 1.38, driftAmp: 0.42, moonScale: 0.84 },
   ];
 
   // State
@@ -236,7 +243,7 @@
     hudScore.textContent = String(score);
     hudBest.textContent = String(bestScore);
     hudCombo.textContent = `x${combo}`;
-    hudPhase.textContent = PHASES[phaseIndex].name;
+    hudPhase.textContent = LEVEL_1_LABEL;
     pips.forEach((pip, i) => {
       pip.classList.toggle('lost', i >= integrity);
     });
@@ -311,7 +318,7 @@
     showToast('SNAP AT TOTALITY');
   }
 
-  function endGame() {
+  function endGame(completed = false) {
     mode = 'gameover';
     if (score > bestScore) {
       bestScore = score;
@@ -322,6 +329,20 @@
     finalBest.textContent = String(bestScore);
     finalCombo.textContent = `x${bestCombo}`;
     finalError.textContent = `${avgErr} µm`;
+
+    if (completed) {
+      resultEyebrow.textContent = 'TUTORIAL COMPLETE';
+      resultTitle.innerHTML = 'Level 1 <span>Completed</span>';
+      nextLevelBtn.classList.remove('hidden');
+      restartBtn.classList.add('hidden');
+    } else {
+      resultEyebrow.textContent = 'CALIBRATION LOST';
+      resultTitle.innerHTML = 'Level 1 <span>Failed</span>';
+      nextLevelBtn.classList.add('hidden');
+      restartBtn.classList.remove('hidden');
+      restartBtn.textContent = 'Retry Level';
+    }
+
     hud.classList.add('hidden');
     gameoverOverlay.classList.remove('hidden');
   }
@@ -408,9 +429,14 @@
     const nextPhase = currentPhase();
     if (nextPhase > phaseIndex) {
       phaseIndex = nextPhase;
-      showToast(PHASES[phaseIndex].name);
     }
     updateHUD();
+
+    if (score >= LEVEL_1_TARGET_SCORE) {
+      setTimeout(() => {
+        if (mode === 'playing') endGame(true);
+      }, 420);
+    }
   }
 
   function update(dt) {
@@ -509,6 +535,225 @@
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  function drawObservatoryScene() {
+    if (mode !== 'playing') return;
+
+    const w = width;
+    const h = height;
+    const floorY = h * 0.78;
+    const balconyY = h * 0.62;
+    const bridgeY = h * 0.69;
+    const balconyW = Math.min(220, w * 0.19);
+    const walkwayHalfW = Math.min(210, w * 0.21);
+
+    ctx.save();
+
+    // Subtle dome shell arches framing the sky slit
+    const domeR = Math.max(w, h) * 0.62;
+    ctx.strokeStyle = 'rgba(244, 201, 107, 0.12)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, h * 0.92, domeR, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+
+    // Curved interior dome ribs
+    ctx.strokeStyle = 'rgba(94, 242, 255, 0.06)';
+    ctx.lineWidth = 1.25;
+    for (let i = -2; i <= 2; i++) {
+      if (i === 0) continue;
+      ctx.beginPath();
+      ctx.moveTo(cx + i * (w * 0.2), h * 0.95);
+      ctx.quadraticCurveTo(cx + i * (w * 0.16), h * 0.35, cx + i * (w * 0.06), -20);
+      ctx.stroke();
+    }
+
+    // Left & Right dome side walls
+    ctx.fillStyle = 'rgba(7, 10, 20, 0.86)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.14, 0);
+    ctx.quadraticCurveTo(w * 0.04, h * 0.42, w * 0.06, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w * 0.86, 0);
+    ctx.quadraticCurveTo(w * 0.96, h * 0.42, w * 0.94, h);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left & Right Dome Balconies
+    const drawBalcony = (isLeft) => {
+      const x0 = isLeft ? 0 : w - balconyW;
+      const edgeX = isLeft ? balconyW : w - balconyW;
+
+      // Under-structure
+      ctx.fillStyle = 'rgba(10, 14, 28, 0.94)';
+      ctx.beginPath();
+      ctx.moveTo(x0, balconyY);
+      ctx.lineTo(edgeX, balconyY);
+      ctx.lineTo(isLeft ? edgeX - 28 : edgeX + 28, balconyY + 26);
+      ctx.lineTo(x0, balconyY + 42);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gold deck trim
+      ctx.strokeStyle = 'rgba(244, 201, 107, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, balconyY);
+      ctx.lineTo(edgeX, balconyY);
+      ctx.stroke();
+
+      // Balcony railing & balusters
+      const railY = balconyY - 22;
+      ctx.strokeStyle = 'rgba(244, 201, 107, 0.34)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x0, railY);
+      ctx.lineTo(edgeX, railY);
+      ctx.stroke();
+
+      const step = 18;
+      ctx.strokeStyle = 'rgba(244, 201, 107, 0.2)';
+      ctx.lineWidth = 1;
+      for (let rx = x0 + 10; rx <= edgeX - 4; rx += step) {
+        ctx.beginPath();
+        ctx.moveTo(rx, railY);
+        ctx.lineTo(rx, balconyY);
+        ctx.stroke();
+      }
+
+      // Warm observatory lantern on balcony corner
+      const lx = isLeft ? edgeX - 8 : edgeX + 8;
+      const ly = railY - 4;
+      const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, 34);
+      lg.addColorStop(0, 'rgba(255, 224, 150, 0.72)');
+      lg.addColorStop(0.35, 'rgba(244, 184, 72, 0.24)');
+      lg.addColorStop(1, 'rgba(244, 184, 72, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe9a8';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    drawBalcony(true);
+    drawBalcony(false);
+
+    // Narrow bridge platforms connecting balconies to central walkway
+    const drawBridge = (xStart, yStart, xEnd, yEnd) => {
+      // Support cables
+      ctx.strokeStyle = 'rgba(94, 242, 255, 0.2)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const t = i / 4;
+        const bx = xStart + (xEnd - xStart) * t;
+        const by = yStart + (yEnd - yStart) * t;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 4);
+        ctx.lineTo(bx, by - 36);
+        ctx.stroke();
+      }
+
+      // Upper catwalk curve cable
+      ctx.strokeStyle = 'rgba(244, 201, 107, 0.28)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(xStart, yStart - 16);
+      ctx.quadraticCurveTo((xStart + xEnd) / 2, Math.min(yStart, yEnd) - 2, xEnd, yEnd - 16);
+      ctx.stroke();
+
+      // Narrow bridge deck
+      ctx.strokeStyle = '#0c1324';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(xStart, yStart);
+      ctx.lineTo(xEnd, yEnd);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(244, 201, 107, 0.48)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xStart, yStart - 4);
+      ctx.lineTo(xEnd, yEnd - 4);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(94, 242, 255, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(xStart, yStart + 4);
+      ctx.lineTo(xEnd, yEnd + 4);
+      ctx.stroke();
+    };
+
+    const walkLeft = cx - walkwayHalfW;
+    const walkRight = cx + walkwayHalfW;
+    drawBridge(balconyW - 6, balconyY + 6, walkLeft + 4, bridgeY + 12);
+    drawBridge(w - balconyW + 6, balconyY + 6, walkRight - 4, bridgeY + 12);
+
+    // Central walkway platform
+    ctx.fillStyle = 'rgba(9, 13, 26, 0.96)';
+    ctx.fillRect(walkLeft, floorY, walkwayHalfW * 2, 24);
+
+    // Under-walkway truss beams
+    ctx.strokeStyle = 'rgba(244, 201, 107, 0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(walkLeft + 18, floorY + 24);
+    ctx.lineTo(walkLeft + 18, h);
+    ctx.moveTo(walkRight - 18, floorY + 24);
+    ctx.lineTo(walkRight - 18, h);
+    ctx.stroke();
+
+    // Diagonal truss struts
+    ctx.beginPath();
+    ctx.moveTo(walkLeft + 18, floorY + 24);
+    ctx.lineTo(cx, floorY + 62);
+    ctx.lineTo(walkRight - 18, floorY + 24);
+    ctx.stroke();
+
+    // Central walkway glowing deck edge
+    ctx.strokeStyle = 'rgba(244, 201, 107, 0.56)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(walkLeft, floorY);
+    ctx.lineTo(walkRight, floorY);
+    ctx.stroke();
+
+    // Walkway side railings
+    ctx.strokeStyle = 'rgba(94, 242, 255, 0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(walkLeft, floorY - 18);
+    ctx.lineTo(walkRight, floorY - 18);
+    ctx.stroke();
+
+    for (let x = walkLeft; x <= walkRight; x += 28) {
+      ctx.strokeStyle = 'rgba(244, 201, 107, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, floorY - 18);
+      ctx.lineTo(x, floorY);
+      ctx.stroke();
+    }
+
+    // Grounded subtle deck reflection under the Sun
+    const refl = ctx.createRadialGradient(cx, floorY, 6, cx, floorY, walkwayHalfW * 0.9);
+    refl.addColorStop(0, 'rgba(244, 201, 107, 0.16)');
+    refl.addColorStop(1, 'rgba(244, 201, 107, 0)');
+    ctx.fillStyle = refl;
+    ctx.fillRect(walkLeft, floorY - 6, walkwayHalfW * 2, 18);
+
+    ctx.restore();
   }
 
   function drawInstrumentRing() {
@@ -717,6 +962,7 @@
 
     ctx.clearRect(-20, -20, width + 40, height + 40);
     drawStars();
+    drawObservatoryScene();
     drawInstrumentRing();
     drawSunAndMoon();
     drawReticle();
@@ -787,6 +1033,9 @@
 
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
+  nextLevelBtn.addEventListener('click', () => {
+    showToast('Level 2 coming soon');
+  });
 
   howBtn.addEventListener('click', () => {
     titleOverlay.classList.add('hidden');

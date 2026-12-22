@@ -22,7 +22,7 @@
       </div>
 
       <div class="hud-group hud-center">
-        <div id="hud-phase" class="hud-phase">PHASE I · FIRST CONTACT</div>
+        <div id="hud-phase" class="hud-phase">Level 1 – Observatory Tutorial</div>
         <div class="drift-meter">
           <span class="drift-tag">DRIFT</span>
           <span id="hud-drift" class="drift-val">0.0 µm</span>
@@ -111,11 +111,11 @@
       </div>
     </div>
 
-    <!-- Game Over Overlay -->
+    <!-- Game Over / Level Result Overlay -->
     <div id="gameover-overlay" class="overlay hidden">
       <div class="panel gameover-panel">
-        <div class="eyebrow">CALIBRATION LOST</div>
-        <h2>OBSERVATION<br /><span>COMPLETE</span></h2>
+        <div id="result-eyebrow" class="eyebrow">CALIBRATION LOST</div>
+        <h2 id="result-title">Level 1 <span>Failed</span></h2>
         <div class="stats-grid">
           <div class="stat">
             <div class="stat-label">FINAL SCORE</div>
@@ -134,7 +134,10 @@
             <div id="final-error" class="stat-value">0.0 µm</div>
           </div>
         </div>
-        <button id="restart-btn" class="primary-btn" type="button">RECALIBRATE</button>
+        <div class="menu-actions">
+          <button id="next-level-btn" class="primary-btn hidden" type="button">Next Level</button>
+          <button id="restart-btn" class="primary-btn" type="button">Retry Level</button>
+        </div>
       </div>
     </div>
 
