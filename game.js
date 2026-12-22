@@ -440,14 +440,8 @@
         ? 'SOLAR RESONANCE COMPLETE'
         : (currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE');
       resultTitle.innerHTML = `${lvlLabel} <span>Completed</span>`;
-      if (currentLevel === 3) {
-        nextLevelBtn.classList.add('hidden');
-        restartBtn.classList.remove('hidden');
-        restartBtn.textContent = 'Play Level 3 Again';
-      } else {
-        nextLevelBtn.classList.remove('hidden');
-        restartBtn.classList.add('hidden');
-      }
+      nextLevelBtn.classList.remove('hidden');
+      restartBtn.classList.add('hidden');
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
       resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
@@ -1458,6 +1452,8 @@
     } else if (currentLevel === 2) {
       gameoverOverlay.classList.add('hidden');
       level3Overlay.classList.remove('hidden');
+    } else {
+      showToast('Level 4 coming soon');
     }
   });
 
