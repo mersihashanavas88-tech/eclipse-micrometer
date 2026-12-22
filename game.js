@@ -28,6 +28,9 @@
   const level3Overlay = document.getElementById('level3-overlay');
   const startLevel3Btn = document.getElementById('start-level3-btn');
   const level3HomeBtn = document.getElementById('level3-home-btn');
+  const level4Overlay = document.getElementById('level4-overlay');
+  const startLevel4Btn = document.getElementById('start-level4-btn');
+  const level4HomeBtn = document.getElementById('level4-home-btn');
   const resultEyebrow = document.getElementById('result-eyebrow');
   const resultTitle = document.getElementById('result-title');
   const homeBest = document.getElementById('home-best');
@@ -349,6 +352,7 @@
     gameoverOverlay.classList.add('hidden');
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
+    if (level4Overlay) level4Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     spawnTransit();
     updateHUD();
@@ -383,6 +387,7 @@
     gameoverOverlay.classList.add('hidden');
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
+    if (level4Overlay) level4Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     updateHUD();
     showToast('ALIGN RETICLE WITH MOON');
@@ -417,6 +422,7 @@
     gameoverOverlay.classList.add('hidden');
     if (level2Overlay) level2Overlay.classList.add('hidden');
     if (level3Overlay) level3Overlay.classList.add('hidden');
+    if (level4Overlay) level4Overlay.classList.add('hidden');
     hud.classList.remove('hidden');
     updateHUD();
     showToast('LOCK ONTO THE SOLAR CORE');
@@ -1453,13 +1459,25 @@
       gameoverOverlay.classList.add('hidden');
       level3Overlay.classList.remove('hidden');
     } else {
-      showToast('Level 4 coming soon');
+      gameoverOverlay.classList.add('hidden');
+      level4Overlay.classList.remove('hidden');
     }
   });
 
   startLevel2Btn.addEventListener('click', startLevel2);
 
   startLevel3Btn.addEventListener('click', startLevel3);
+
+  startLevel4Btn.addEventListener('click', () => {
+    playSound('start');
+    showToast('Level 4 – Eclipse Storm ready to begin');
+  });
+
+  level4HomeBtn.addEventListener('click', () => {
+    level4Overlay.classList.add('hidden');
+    mode = 'title';
+    titleOverlay.classList.remove('hidden');
+  });
 
   level3HomeBtn.addEventListener('click', () => {
     level3Overlay.classList.add('hidden');
