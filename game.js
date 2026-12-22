@@ -160,6 +160,21 @@
     streaks: [],
   };
 
+  // Level 5 – Celestial Convergence state
+  const convergence = {
+    x: 0,
+    y: 0,
+    sunX: 0,
+    sunY: 0,
+    moonX: 0,
+    moonY: 0,
+    r: 30,
+    t: 0,
+    speed: 1.82,
+    lockCooldown: 0,
+    ringAngle: 0,
+  };
+
   // Stars & particles & floating callouts
   let stars = [];
   let particles = [];
@@ -514,6 +529,47 @@
     showToast('LOCK ONTO THE ECLIPSE STORM');
   }
 
+  function startLevel5() {
+    ensureAudio();
+    playSound('start');
+    currentLevel = 5;
+    mode = 'playing';
+    score = 0;
+    combo = 1;
+    bestCombo = 1;
+    integrity = 3;
+    measurements = 0;
+    totalErrorUm = 0;
+    particles = [];
+    callouts = [];
+    ripples = [];
+    convergence.t = 0;
+    convergence.speed = 1.82;
+    convergence.r = Math.max(24, Math.min(32, baseRadius * 0.25));
+    convergence.x = cx;
+    convergence.y = cy;
+    convergence.sunX = cx - 80;
+    convergence.sunY = cy;
+    convergence.moonX = cx + 80;
+    convergence.moonY = cy;
+    convergence.lockCooldown = 0;
+    convergence.ringAngle = 0;
+    reticle.targetX = cx;
+    reticle.targetY = cy;
+    titleOverlay.classList.add('hidden');
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    if (level2Overlay) level2Overlay.classList.add('hidden');
+    if (level3Overlay) level3Overlay.classList.add('hidden');
+    if (level4Overlay) level4Overlay.classList.add('hidden');
+    if (level5Overlay) level5Overlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    showInGameHomeBtn();
+    updateHUD();
+    showToast('ALIGN WITH THE CONVERGENCE');
+  }
+
   function endGame(completed = false) {
     mode = 'gameover';
     if (score > bestScore) {
@@ -526,28 +582,40 @@
     finalCombo.textContent = `x${bestCombo}`;
     finalError.textContent = `${avgErr} µm`;
 
-    const lvlLabel = currentLevel === 4
-      ? 'Level 4'
-      : (currentLevel === 3 ? 'Level 3' : (currentLevel === 2 ? 'Level 2' : 'Level 1'));
+    const lvlLabel = currentLevel === 5
+      ? 'Level 5'
+      : (currentLevel === 4
+        ? 'Level 4'
+        : (currentLevel === 3 ? 'Level 3' : (currentLevel === 2 ? 'Level 2' : 'Level 1')));
     if (completed) {
-      resultEyebrow.textContent = currentLevel === 4
-        ? 'ECLIPSE STORM CONQUERED'
-        : (currentLevel === 3
-          ? 'SOLAR RESONANCE COMPLETE'
-          : (currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE'));
+      resultEyebrow.textContent = currentLevel === 5
+        ? 'CELESTIAL CONVERGENCE COMPLETE'
+        : (currentLevel === 4
+          ? 'ECLIPSE STORM CONQUERED'
+          : (currentLevel === 3
+            ? 'SOLAR RESONANCE COMPLETE'
+            : (currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE')));
       resultTitle.innerHTML = `${lvlLabel} <span>Completed</span>`;
-      nextLevelBtn.classList.remove('hidden');
-      restartBtn.classList.add('hidden');
+      if (currentLevel === 5) {
+        nextLevelBtn.classList.add('hidden');
+        restartBtn.classList.remove('hidden');
+        restartBtn.textContent = 'Play Level 5 Again';
+      } else {
+        nextLevelBtn.classList.remove('hidden');
+        restartBtn.classList.add('hidden');
+      }
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
       resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
       nextLevelBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
-      restartBtn.textContent = currentLevel === 4
-        ? 'Retry Level 4'
-        : (currentLevel === 3
-          ? 'Retry Level 3'
-          : (currentLevel === 2 ? 'Retry Level 2' : 'Retry Level'));
+      restartBtn.textContent = currentLevel === 5
+        ? 'Retry Level 5'
+        : (currentLevel === 4
+          ? 'Retry Level 4'
+          : (currentLevel === 3
+            ? 'Retry Level 3'
+            : (currentLevel === 2 ? 'Retry Level 2' : 'Retry Level')));
     }
 
     hud.classList.add('hidden');
@@ -793,7 +861,83 @@
     }
   }
 
+  function attemptConvergenceSnap() {
+    if (mode !== 'playing' || convergence.lockCooldown > 0) return;
+    ensureAudio();
+
+    const distPx = Math.hypot(reticle.x - convergence.x, reticle.y - convergence.y);
+    const errorUm = Math.round((distPx / Math.max(1, convergence.r)) * 28 * 10) / 10;
+    measurements += 1;
+    totalErrorUm += errorUm;
+    reticle.snapGlow = 1;
+    convergence.lockCooldown = 0.22;
+
+    if (distPx <= convergence.r * 0.55) {
+      const gained = Math.round(360 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      hitstopTimer = 0.06;
+      shakeMag = 9;
+      flashAlpha = 0.3;
+      flashColor = '#e6f9ff';
+      playSound('perfect');
+      spawnParticles(convergence.x, convergence.y, 36, '#f4c96b', 110, 350);
+      spawnParticles(convergence.x, convergence.y, 24, '#5ef2ff', 80, 270);
+      spawnRipple(convergence.x, convergence.y, '#5ef2ff', convergence.r * 0.85, convergence.r * 3.1);
+      spawnCallout(convergence.x, convergence.y - convergence.r - 12, 'CONVERGENCE', `${errorUm.toFixed(1)} µm · +${gained}`, '#f4c96b');
+    } else if (distPx <= convergence.r * 1.02) {
+      const gained = Math.round(195 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      shakeMag = 5;
+      playSound('good');
+      spawnParticles(convergence.x, convergence.y, 18, '#5ef2ff', 65, 210);
+      spawnRipple(convergence.x, convergence.y, '#f4c96b', convergence.r * 0.7, convergence.r * 2.2);
+      spawnCallout(convergence.x, convergence.y - convergence.r - 12, 'ALIGNED', `${errorUm.toFixed(1)} µm · +${gained}`, '#5ef2ff');
+    } else if (distPx <= convergence.r * 1.58) {
+      const gained = 55;
+      score += gained;
+      combo = 1;
+      playSound('ok');
+      spawnCallout(reticle.x, reticle.y - 20, 'ENERGY EDGE', `${errorUm.toFixed(1)} µm · +${gained}`, '#d6e0ff');
+    } else {
+      integrity -= 1;
+      combo = 1;
+      shakeMag = 12;
+      flashAlpha = 0.28;
+      flashColor = '#ff6b7a';
+      playSound('miss');
+      spawnRipple(reticle.x, reticle.y, '#ff6b7a', 18, 102);
+      spawnCallout(reticle.x, reticle.y - 16, `OFF BY ${errorUm.toFixed(1)} µm`, 'INTEGRITY -1', '#ff6b7a');
+      updateHUD();
+      if (integrity <= 0) {
+        setTimeout(() => {
+          if (mode === 'playing' && integrity <= 0) endGame(false);
+        }, 380);
+      }
+      return;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    updateHUD();
+
+    if (score >= LEVEL_5_TARGET_SCORE) {
+      setTimeout(() => {
+        if (mode === 'playing' && currentLevel === 5) endGame(true);
+      }, 420);
+    }
+  }
+
   function attemptSnap() {
+    if (currentLevel === 5) {
+      attemptConvergenceSnap();
+      return;
+    }
     if (currentLevel === 4) {
       attemptStormSnap();
       return;
@@ -888,16 +1032,18 @@
     }
 
     // Keyboard reticle nudge
-    const moveSpeed = currentLevel === 4
-      ? 420
-      : (currentLevel === 3 ? 400 : (currentLevel === 2 ? 380 : 340));
+    const moveSpeed = currentLevel === 5
+      ? 440
+      : (currentLevel === 4
+        ? 420
+        : (currentLevel === 3 ? 400 : (currentLevel === 2 ? 380 : 340)));
     if (keys.left) reticle.targetX -= moveSpeed * dt;
     if (keys.right) reticle.targetX += moveSpeed * dt;
     if (keys.up) reticle.targetY -= moveSpeed * dt;
     if (keys.down) reticle.targetY += moveSpeed * dt;
 
-    const maxOff = (currentLevel === 2 || currentLevel === 3 || currentLevel === 4)
-      ? Math.min(width, height) * 0.44
+    const maxOff = (currentLevel === 2 || currentLevel === 3 || currentLevel === 4 || currentLevel === 5)
+      ? Math.min(width, height) * 0.45
       : baseRadius * 1.4;
     reticle.targetX = Math.max(cx - maxOff, Math.min(cx + maxOff, reticle.targetX));
     reticle.targetY = Math.max(cy - maxOff, Math.min(cy + maxOff, reticle.targetY));
@@ -918,6 +1064,30 @@
       transit.progress = Math.sin(elapsed * 0.45) * 0.85;
       transit.sunRadius = baseRadius * 0.78;
       transit.moonRadius = transit.sunRadius * 0.96;
+    } else if (mode === 'playing' && currentLevel === 5) {
+      // Counter-orbiting Sun & Moon with fast dynamic convergence point
+      const speedBoost = 1 + Math.min(0.95, score / 5000);
+      convergence.t += dt * convergence.speed * speedBoost;
+      convergence.ringAngle += dt * 2.4;
+      convergence.lockCooldown = Math.max(0, convergence.lockCooldown - dt);
+
+      const ampX = Math.min(width * 0.34, baseRadius * 2.3);
+      const ampY = Math.min(height * 0.25, baseRadius * 1.55);
+      convergence.x = cx + Math.sin(convergence.t * 1.55) * ampX;
+      convergence.y = cy - baseRadius * 0.08 + Math.cos(convergence.t * 2.45) * ampY;
+
+      const orbitR = convergence.r * 2.6 + Math.sin(convergence.t * 2.2) * (convergence.r * 0.65);
+      convergence.sunX = convergence.x + Math.cos(convergence.ringAngle * 0.9) * orbitR;
+      convergence.sunY = convergence.y + Math.sin(convergence.ringAngle * 0.9) * orbitR;
+      convergence.moonX = convergence.x - Math.cos(convergence.ringAngle * 0.9) * orbitR;
+      convergence.moonY = convergence.y - Math.sin(convergence.ringAngle * 0.9) * orbitR;
+
+      const distPx = Math.hypot(reticle.x - convergence.x, reticle.y - convergence.y);
+      const drift = Math.round((distPx / Math.max(1, convergence.r)) * 28 * 10) / 10;
+      hudDrift.textContent = `${drift.toFixed(1)} µm`;
+      if (distPx <= convergence.r * 0.55) hudDrift.style.color = '#f4c96b';
+      else if (distPx <= convergence.r * 1.02) hudDrift.style.color = '#5ef2ff';
+      else hudDrift.style.color = '#d6e0ff';
     } else if (mode === 'playing' && currentLevel === 4) {
       // Dynamic moving eclipse + sweeping cosmic storm streaks
       const speedBoost = 1 + Math.min(0.85, score / 4200);
@@ -1303,6 +1473,77 @@
     ctx.restore();
   }
 
+  function drawConvergenceTarget() {
+    const { x, y, sunX, sunY, moonX, moonY, r, ringAngle } = convergence;
+    const dist = Math.hypot(reticle.x - x, reticle.y - y);
+    const aligned = Math.max(0, 1 - dist / (r * 1.65));
+
+    // Cosmic energy beam linking Sun and Moon through the convergence core
+    ctx.save();
+    const beam = ctx.createLinearGradient(sunX, sunY, moonX, moonY);
+    beam.addColorStop(0, 'rgba(255, 206, 98, 0.72)');
+    beam.addColorStop(0.5, 'rgba(94, 242, 255, 0.85)');
+    beam.addColorStop(1, 'rgba(182, 214, 255, 0.72)');
+    ctx.strokeStyle = beam;
+    ctx.lineWidth = 2.5 + aligned * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(sunX, sunY);
+    ctx.lineTo(moonX, moonY);
+    ctx.stroke();
+
+    // Orbiting Sun
+    const sGrad = ctx.createRadialGradient(sunX - 4, sunY - 4, 2, sunX, sunY, r * 0.95);
+    sGrad.addColorStop(0, '#fffdf0');
+    sGrad.addColorStop(0.5, '#ffe07d');
+    sGrad.addColorStop(1, '#d96b1f');
+    ctx.fillStyle = sGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, r * 0.78, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Orbiting Moon
+    const mGrad = ctx.createRadialGradient(moonX - 4, moonY - 4, 2, moonX, moonY, r * 0.85);
+    mGrad.addColorStop(0, '#f5f9ff');
+    mGrad.addColorStop(0.55, '#bdd0eb');
+    mGrad.addColorStop(1, '#4c6288');
+    ctx.fillStyle = mGrad;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Convergence energy core
+    ctx.translate(x, y);
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, r * (2.6 + aligned * 0.7));
+    aura.addColorStop(0, `rgba(255, 255, 255, ${(0.75 + aligned * 0.25).toFixed(3)})`);
+    aura.addColorStop(0.35, `rgba(94, 242, 255, ${(0.45 + aligned * 0.25).toFixed(3)})`);
+    aura.addColorStop(0.68, `rgba(244, 201, 107, ${(0.22 + aligned * 0.16).toFixed(3)})`);
+    aura.addColorStop(1, 'rgba(5, 7, 14, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (2.6 + aligned * 0.7), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating cosmic rings
+    ctx.strokeStyle = aligned > 0.6 ? '#f4c96b' : 'rgba(94, 242, 255, 0.72)';
+    ctx.lineWidth = aligned > 0.6 ? 2.6 : 1.5;
+    ctx.save();
+    ctx.rotate(ringAngle);
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Core dot
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawEclipseStormTarget() {
     // Cosmic storm streaks
     ctx.save();
@@ -1643,7 +1884,9 @@
     ctx.clearRect(-20, -20, width + 40, height + 40);
     drawStars();
     drawObservatoryScene();
-    if (mode === 'playing' && currentLevel === 4) {
+    if (mode === 'playing' && currentLevel === 5) {
+      drawConvergenceTarget();
+    } else if (mode === 'playing' && currentLevel === 4) {
       drawEclipseStormTarget();
     } else if (mode === 'playing' && currentLevel === 3) {
       drawSolarTarget();
@@ -1746,7 +1989,8 @@
     showInGameHomeBtn();
   });
   restartBtn.addEventListener('click', () => {
-    if (currentLevel === 4) startLevel4();
+    if (currentLevel === 5) startLevel5();
+    else if (currentLevel === 4) startLevel4();
     else if (currentLevel === 3) startLevel3();
     else if (currentLevel === 2) startLevel2();
     else startGame();
@@ -1802,10 +2046,7 @@
 
   startLevel4Btn.addEventListener('click', startLevel4);
 
-  startLevel5Btn.addEventListener('click', () => {
-    playSound('start');
-    showToast('Level 5 – Celestial Convergence ready to begin');
-  });
+  startLevel5Btn.addEventListener('click', startLevel5);
 
   level5HomeBtn.addEventListener('click', () => {
     level5Overlay.classList.add('hidden');
