@@ -44,6 +44,8 @@
   const LEVEL_1_TARGET_SCORE = 4000;
   const LEVEL_2_LABEL = 'Level 2 – Lunar Alignment';
   const LEVEL_2_TARGET_SCORE = 2500;
+  const LEVEL_3_LABEL = 'Level 3 – Solar Resonance';
+  const LEVEL_3_TARGET_SCORE = 3200;
 
   // Internal difficulty progression (labels removed from UI)
   const PHASES = [
@@ -112,6 +114,17 @@
     t: 0,
     speed: 1.18,
     lockCooldown: 0,
+  };
+
+  // Level 3 – Solar Resonance state
+  const solar = {
+    x: 0,
+    y: 0,
+    r: 38,
+    t: 0,
+    speed: 1.42,
+    lockCooldown: 0,
+    flareAngle: 0,
   };
 
   // Stars & particles & floating callouts
@@ -262,7 +275,9 @@
     hudScore.textContent = String(score);
     hudBest.textContent = String(bestScore);
     hudCombo.textContent = `x${combo}`;
-    hudPhase.textContent = currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL;
+    hudPhase.textContent = currentLevel === 3
+      ? LEVEL_3_LABEL
+      : (currentLevel === 2 ? LEVEL_2_LABEL : LEVEL_1_LABEL);
     pips.forEach((pip, i) => {
       pip.classList.toggle('lost', i >= integrity);
     });
@@ -373,6 +388,40 @@
     showToast('ALIGN RETICLE WITH MOON');
   }
 
+  function startLevel3() {
+    ensureAudio();
+    playSound('start');
+    currentLevel = 3;
+    mode = 'playing';
+    score = 0;
+    combo = 1;
+    bestCombo = 1;
+    integrity = 3;
+    measurements = 0;
+    totalErrorUm = 0;
+    particles = [];
+    callouts = [];
+    ripples = [];
+    solar.t = 0;
+    solar.speed = 1.42;
+    solar.r = Math.max(28, Math.min(40, baseRadius * 0.31));
+    solar.x = cx;
+    solar.y = cy;
+    solar.lockCooldown = 0;
+    solar.flareAngle = 0;
+    reticle.targetX = cx;
+    reticle.targetY = cy;
+    titleOverlay.classList.add('hidden');
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    if (level2Overlay) level2Overlay.classList.add('hidden');
+    if (level3Overlay) level3Overlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    updateHUD();
+    showToast('LOCK ONTO THE SOLAR CORE');
+  }
+
   function endGame(completed = false) {
     mode = 'gameover';
     if (score > bestScore) {
@@ -385,18 +434,28 @@
     finalCombo.textContent = `x${bestCombo}`;
     finalError.textContent = `${avgErr} µm`;
 
-    const lvlLabel = currentLevel === 2 ? 'Level 2' : 'Level 1';
+    const lvlLabel = currentLevel === 3 ? 'Level 3' : (currentLevel === 2 ? 'Level 2' : 'Level 1');
     if (completed) {
-      resultEyebrow.textContent = currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE';
+      resultEyebrow.textContent = currentLevel === 3
+        ? 'SOLAR RESONANCE COMPLETE'
+        : (currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE');
       resultTitle.innerHTML = `${lvlLabel} <span>Completed</span>`;
-      nextLevelBtn.classList.remove('hidden');
-      restartBtn.classList.add('hidden');
+      if (currentLevel === 3) {
+        nextLevelBtn.classList.add('hidden');
+        restartBtn.classList.remove('hidden');
+        restartBtn.textContent = 'Play Level 3 Again';
+      } else {
+        nextLevelBtn.classList.remove('hidden');
+        restartBtn.classList.add('hidden');
+      }
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
       resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
       nextLevelBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
-      restartBtn.textContent = currentLevel === 2 ? 'Retry Level 2' : 'Retry Level';
+      restartBtn.textContent = currentLevel === 3
+        ? 'Retry Level 3'
+        : (currentLevel === 2 ? 'Retry Level 2' : 'Retry Level');
     }
 
     hud.classList.add('hidden');
@@ -498,7 +557,83 @@
     }
   }
 
+  function attemptSolarSnap() {
+    if (mode !== 'playing' || solar.lockCooldown > 0) return;
+    ensureAudio();
+
+    const distPx = Math.hypot(reticle.x - solar.x, reticle.y - solar.y);
+    const errorUm = Math.round((distPx / Math.max(1, solar.r)) * 28 * 10) / 10;
+    measurements += 1;
+    totalErrorUm += errorUm;
+    reticle.snapGlow = 1;
+    solar.lockCooldown = 0.26;
+
+    if (distPx <= solar.r * 0.58) {
+      const gained = Math.round(280 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      hitstopTimer = 0.05;
+      shakeMag = 7;
+      flashAlpha = 0.26;
+      flashColor = '#ffe6a3';
+      playSound('perfect');
+      spawnParticles(solar.x, solar.y, 30, '#f4c96b', 90, 310);
+      spawnParticles(solar.x, solar.y, 16, '#ff8e3c', 60, 220);
+      spawnRipple(solar.x, solar.y, '#f4c96b', solar.r * 0.85, solar.r * 2.6);
+      spawnCallout(solar.x, solar.y - solar.r - 12, 'RESONANCE', `${errorUm.toFixed(1)} µm · +${gained}`, '#f4c96b');
+    } else if (distPx <= solar.r * 1.08) {
+      const gained = Math.round(150 * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      shakeMag = 4;
+      playSound('good');
+      spawnParticles(solar.x, solar.y, 16, '#ffad4d', 55, 180);
+      spawnRipple(solar.x, solar.y, '#ffad4d', solar.r * 0.7, solar.r * 2.0);
+      spawnCallout(solar.x, solar.y - solar.r - 12, 'ALIGNED', `${errorUm.toFixed(1)} µm · +${gained}`, '#ffe08a');
+    } else if (distPx <= solar.r * 1.72) {
+      const gained = 45;
+      score += gained;
+      combo = 1;
+      playSound('ok');
+      spawnCallout(reticle.x, reticle.y - 20, 'CORONA', `${errorUm.toFixed(1)} µm · +${gained}`, '#d6e0ff');
+    } else {
+      integrity -= 1;
+      combo = 1;
+      shakeMag = 10;
+      flashAlpha = 0.24;
+      flashColor = '#ff6b7a';
+      playSound('miss');
+      spawnRipple(reticle.x, reticle.y, '#ff6b7a', 18, 90);
+      spawnCallout(reticle.x, reticle.y - 16, `OFF BY ${errorUm.toFixed(1)} µm`, 'INTEGRITY -1', '#ff6b7a');
+      updateHUD();
+      if (integrity <= 0) {
+        setTimeout(() => {
+          if (mode === 'playing' && integrity <= 0) endGame(false);
+        }, 380);
+      }
+      return;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    updateHUD();
+
+    if (score >= LEVEL_3_TARGET_SCORE) {
+      setTimeout(() => {
+        if (mode === 'playing' && currentLevel === 3) endGame(true);
+      }, 420);
+    }
+  }
+
   function attemptSnap() {
+    if (currentLevel === 3) {
+      attemptSolarSnap();
+      return;
+    }
     if (currentLevel === 2) {
       attemptLunarSnap();
       return;
@@ -585,13 +720,15 @@
     }
 
     // Keyboard reticle nudge
-    const moveSpeed = currentLevel === 2 ? 380 : 340;
+    const moveSpeed = currentLevel === 3 ? 400 : (currentLevel === 2 ? 380 : 340);
     if (keys.left) reticle.targetX -= moveSpeed * dt;
     if (keys.right) reticle.targetX += moveSpeed * dt;
     if (keys.up) reticle.targetY -= moveSpeed * dt;
     if (keys.down) reticle.targetY += moveSpeed * dt;
 
-    const maxOff = currentLevel === 2 ? Math.min(width, height) * 0.44 : baseRadius * 1.4;
+    const maxOff = (currentLevel === 2 || currentLevel === 3)
+      ? Math.min(width, height) * 0.44
+      : baseRadius * 1.4;
     reticle.targetX = Math.max(cx - maxOff, Math.min(cx + maxOff, reticle.targetX));
     reticle.targetY = Math.max(cy - maxOff, Math.min(cy + maxOff, reticle.targetY));
 
@@ -611,6 +748,23 @@
       transit.progress = Math.sin(elapsed * 0.45) * 0.85;
       transit.sunRadius = baseRadius * 0.78;
       transit.moonRadius = transit.sunRadius * 0.96;
+    } else if (mode === 'playing' && currentLevel === 3) {
+      // Faster, dynamic solar orbit for Level 3
+      const speedBoost = 1 + Math.min(0.75, score / 3400);
+      solar.t += dt * solar.speed * speedBoost;
+      solar.flareAngle += dt * 1.65;
+      solar.lockCooldown = Math.max(0, solar.lockCooldown - dt);
+      const ampX = Math.min(width * 0.34, baseRadius * 2.35);
+      const ampY = Math.min(height * 0.25, baseRadius * 1.55);
+      solar.x = cx + Math.sin(solar.t * 1.32) * ampX;
+      solar.y = cy - baseRadius * 0.1 + Math.cos(solar.t * 2.18) * ampY;
+
+      const distPx = Math.hypot(reticle.x - solar.x, reticle.y - solar.y);
+      const drift = Math.round((distPx / Math.max(1, solar.r)) * 28 * 10) / 10;
+      hudDrift.textContent = `${drift.toFixed(1)} µm`;
+      if (distPx <= solar.r * 0.58) hudDrift.style.color = '#f4c96b';
+      else if (distPx <= solar.r * 1.08) hudDrift.style.color = '#ffad4d';
+      else hudDrift.style.color = '#d6e0ff';
     } else if (mode === 'playing' && currentLevel === 2) {
       // Slightly harder moving moon on a smooth lissajous orbit
       const speedBoost = 1 + Math.min(0.65, score / 3200);
@@ -953,6 +1107,69 @@
     ctx.restore();
   }
 
+  function drawSolarTarget() {
+    const { x, y, r, flareAngle } = solar;
+    const dist = Math.hypot(reticle.x - x, reticle.y - y);
+    const aligned = Math.max(0, 1 - dist / (r * 1.75));
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer corona glow
+    const halo = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * (2.6 + aligned * 0.6));
+    halo.addColorStop(0, `rgba(255, 224, 130, ${(0.52 + aligned * 0.3).toFixed(3)})`);
+    halo.addColorStop(0.45, `rgba(244, 132, 42, ${(0.24 + aligned * 0.2).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(5, 7, 14, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (2.6 + aligned * 0.6), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated solar flare rays
+    const flareCount = 8;
+    for (let i = 0; i < flareCount; i++) {
+      const a = flareAngle + (i / flareCount) * Math.PI * 2;
+      const pulse = 1 + 0.22 * Math.sin(elapsed * 5 + i * 1.7);
+      const len = r * (1.42 + 0.25 * pulse);
+      ctx.save();
+      ctx.rotate(a);
+      const fg = ctx.createLinearGradient(r * 0.6, 0, len, 0);
+      fg.addColorStop(0, 'rgba(255, 222, 128, 0.72)');
+      fg.addColorStop(0.55, 'rgba(244, 126, 36, 0.32)');
+      fg.addColorStop(1, 'rgba(244, 126, 36, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.55, -r * 0.22);
+      ctx.quadraticCurveTo(len * 0.75, 0, len, 0);
+      ctx.quadraticCurveTo(len * 0.75, 0, r * 0.55, r * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Sun core
+    const body = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r);
+    body.addColorStop(0, '#fffdf2');
+    body.addColorStop(0.45, '#ffe07d');
+    body.addColorStop(0.82, '#f49b2f');
+    body.addColorStop(1, '#c84f14');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Resonance lock ring
+    ctx.strokeStyle = aligned > 0.62 ? '#f4c96b' : 'rgba(255, 173, 77, 0.55)';
+    ctx.lineWidth = aligned > 0.62 ? 2.6 : 1.4;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.restore();
+  }
+
   function drawLunarTarget() {
     const { x, y, r } = lunar;
     const dist = Math.hypot(reticle.x - x, reticle.y - y);
@@ -1154,7 +1371,9 @@
     ctx.clearRect(-20, -20, width + 40, height + 40);
     drawStars();
     drawObservatoryScene();
-    if (mode === 'playing' && currentLevel === 2) {
+    if (mode === 'playing' && currentLevel === 3) {
+      drawSolarTarget();
+    } else if (mode === 'playing' && currentLevel === 2) {
       drawLunarTarget();
     } else {
       drawInstrumentRing();
@@ -1228,7 +1447,8 @@
 
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', () => {
-    if (currentLevel === 2) startLevel2();
+    if (currentLevel === 3) startLevel3();
+    else if (currentLevel === 2) startLevel2();
     else startGame();
   });
   nextLevelBtn.addEventListener('click', () => {
@@ -1243,10 +1463,7 @@
 
   startLevel2Btn.addEventListener('click', startLevel2);
 
-  startLevel3Btn.addEventListener('click', () => {
-    playSound('start');
-    showToast('Level 3 – Solar Resonance ready to begin');
-  });
+  startLevel3Btn.addEventListener('click', startLevel3);
 
   level3HomeBtn.addEventListener('click', () => {
     level3Overlay.classList.add('hidden');
