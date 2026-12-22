@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eclipse Micrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="Eclipse Micrometer Canvas"></canvas>
+
+    <!-- Live HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-group hud-left">
+        <div class="hud-label">SCORE</div>
+        <div id="hud-score" class="hud-value">0</div>
+        <div class="hud-sub">
+          <span>BEST</span>
+          <span id="hud-best">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div id="hud-phase" class="hud-phase">PHASE I · FIRST CONTACT</div>
+        <div class="drift-meter">
+          <span class="drift-tag">DRIFT</span>
+          <span id="hud-drift" class="drift-val">0.0 µm</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-label">COMBO</div>
+        <div id="hud-combo" class="hud-value accent">x1</div>
+        <div class="integrity-row" aria-label="Calibration Integrity">
+          <span class="pip" data-pip="0"></span>
+          <span class="pip" data-pip="1"></span>
+          <span class="pip" data-pip="2"></span>
+        </div>
+      </div>
+    </div>
+
+    <button id="mute-btn" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">
+      SFX ON
+    </button>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="overlay">
+      <div class="panel title-panel">
+        <div class="eyebrow">ASTRONOMICAL PRECISION INSTRUMENT</div>
+        <h1>ECLIPSE<br /><span>MICROMETER</span></h1>
+        <p class="tagline">
+          Align the vernier caliper to the solar eclipse axis and snap your measurement at totality.
+        </p>
+        <div class="controls-strip">
+          <span><kbd>MOVE</kbd> Tune Reticle</span>
+          <span><kbd>CLICK</kbd> / <kbd>SPACE</kbd> Lock Measurement</span>
+        </div>
+        <button id="start-btn" class="primary-btn" type="button">BEGIN OBSERVATION</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="panel gameover-panel">
+        <div class="eyebrow">CALIBRATION LOST</div>
+        <h2>OBSERVATION<br /><span>COMPLETE</span></h2>
+        <div class="stats-grid">
+          <div class="stat">
+            <div class="stat-label">FINAL SCORE</div>
+            <div id="final-score" class="stat-value">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">BEST</div>
+            <div id="final-best" class="stat-value">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">BEST COMBO</div>
+            <div id="final-combo" class="stat-value">x1</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">AVG ERROR</div>
+            <div id="final-error" class="stat-value">0.0 µm</div>
+          </div>
+        </div>
+        <button id="restart-btn" class="primary-btn" type="button">RECALIBRATE</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,786 @@
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI elements
+  const hud = document.getElementById('hud');
+  const hudScore = document.getElementById('hud-score');
+  const hudBest = document.getElementById('hud-best');
+  const hudCombo = document.getElementById('hud-combo');
+  const hudPhase = document.getElementById('hud-phase');
+  const hudDrift = document.getElementById('hud-drift');
+  const pips = Array.from(document.querySelectorAll('.pip'));
+  const muteBtn = document.getElementById('mute-btn');
+  const titleOverlay = document.getElementById('title-overlay');
+  const gameoverOverlay = document.getElementById('gameover-overlay');
+  const startBtn = document.getElementById('start-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  const finalScore = document.getElementById('final-score');
+  const finalBest = document.getElementById('final-best');
+  const finalCombo = document.getElementById('final-combo');
+  const finalError = document.getElementById('final-error');
+  const toastEl = document.getElementById('toast');
+
+  const STORAGE_KEY = 'eclipse_micrometer_best_v1';
+
+  const PHASES = [
+    { name: 'PHASE I · FIRST CONTACT', minScore: 0, speed: 0.72, driftAmp: 0.14, moonScale: 0.96 },
+    { name: 'PHASE II · ANNULAR DRIFT', minScore: 600, speed: 0.92, driftAmp: 0.24, moonScale: 0.88 },
+    { name: 'PHASE III · CORONA FLARE', minScore: 1500, speed: 1.14, driftAmp: 0.34, moonScale: 0.92 },
+    { name: 'PHASE IV · SYZYGY STORM', minScore: 2800, speed: 1.38, driftAmp: 0.42, moonScale: 0.84 },
+  ];
+
+  // State
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let cx = 0;
+  let cy = 0;
+  let baseRadius = 120;
+
+  let mode = 'title'; // 'title' | 'playing' | 'gameover'
+  let score = 0;
+  let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+  let combo = 1;
+  let bestCombo = 1;
+  let integrity = 3;
+  let measurements = 0;
+  let totalErrorUm = 0;
+  let phaseIndex = 0;
+
+  let elapsed = 0;
+  let hitstopTimer = 0;
+  let shakeMag = 0;
+  let flashAlpha = 0;
+  let flashColor = '#fff3c4';
+  let toastTimer = 0;
+
+  // Player micrometer reticle
+  const reticle = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    angle: -Math.PI / 2,
+    radius: 120,
+    pulse: 0,
+    snapGlow: 0,
+  };
+
+  // Current eclipse transit
+  const transit = {
+    angle: 0,
+    progress: 0, // -1.35 to +1.35, 0 = totality
+    speed: 0.72,
+    sunRadius: 88,
+    moonRadius: 84,
+    trackLen: 260,
+    locked: false,
+    lockTimer: 0,
+    offsetY: 0,
+  };
+
+  // Stars & particles & floating callouts
+  let stars = [];
+  let particles = [];
+  let callouts = [];
+  let ripples = [];
+
+  // Keyboard support
+  const keys = { left: false, right: false, up: false, down: false };
+
+  // Audio
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type = 'sine', gainPeak = 0.09, slideTo = null) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSound(kind) {
+    if (muted) return;
+    if (kind === 'perfect') {
+      playTone(587.33, 0.34, 'triangle', 0.11);
+      playTone(880, 0.42, 'sine', 0.09);
+      playTone(1174.66, 0.55, 'sine', 0.06);
+    } else if (kind === 'good') {
+      playTone(440, 0.22, 'triangle', 0.09, 554.37);
+    } else if (kind === 'ok') {
+      playTone(329.63, 0.18, 'sine', 0.07, 293.66);
+    } else if (kind === 'miss') {
+      playTone(155, 0.32, 'sawtooth', 0.075, 78);
+    } else if (kind === 'start') {
+      playTone(392, 0.18, 'triangle', 0.07, 523.25);
+    }
+  }
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    cx = width / 2;
+    cy = height / 2;
+    baseRadius = Math.max(76, Math.min(width, height) * 0.175);
+    transit.sunRadius = baseRadius * 0.72;
+    transit.trackLen = Math.max(190, Math.min(width, height) * 0.42);
+    if (reticle.x === 0 && reticle.y === 0) {
+      reticle.x = reticle.targetX = cx;
+      reticle.y = reticle.targetY = cy;
+    }
+    initStars();
+  }
+
+  function initStars() {
+    const count = Math.min(180, Math.floor((width * height) / 7200));
+    stars = [];
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.45 + 0.35,
+        a: Math.random() * 0.65 + 0.2,
+        twinkle: Math.random() * Math.PI * 2,
+        speed: Math.random() * 1.4 + 0.4,
+      });
+    }
+  }
+
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    toastTimer = 1.7;
+  }
+
+  function spawnParticles(x, y, count, color, speedMin = 60, speedMax = 260) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speedMin + Math.random() * (speedMax - speedMin);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 1.5 + Math.random() * 2.8,
+        life: 0.45 + Math.random() * 0.45,
+        maxLife: 0.9,
+        color,
+      });
+    }
+  }
+
+  function spawnCallout(x, y, text, sub, color) {
+    callouts.push({
+      x,
+      y,
+      text,
+      sub,
+      color,
+      life: 1.15,
+      maxLife: 1.15,
+    });
+  }
+
+  function spawnRipple(x, y, color, radiusStart, radiusEnd) {
+    ripples.push({
+      x,
+      y,
+      color,
+      r: radiusStart,
+      targetR: radiusEnd,
+      life: 0.55,
+      maxLife: 0.55,
+    });
+  }
+
+  function updateHUD() {
+    hudScore.textContent = String(score);
+    hudBest.textContent = String(bestScore);
+    hudCombo.textContent = `x${combo}`;
+    hudPhase.textContent = PHASES[phaseIndex].name;
+    pips.forEach((pip, i) => {
+      pip.classList.toggle('lost', i >= integrity);
+    });
+  }
+
+  function currentPhase() {
+    let idx = 0;
+    for (let i = 0; i < PHASES.length; i++) {
+      if (score >= PHASES[i].minScore) idx = i;
+    }
+    return idx;
+  }
+
+  function spawnTransit() {
+    const p = PHASES[phaseIndex];
+    const dirAngle = phaseIndex === 0
+      ? (Math.random() < 0.5 ? 0 : Math.PI)
+      : Math.random() * Math.PI * 2;
+    transit.angle = dirAngle;
+    transit.progress = -1.32;
+    transit.speed = p.speed * (0.94 + Math.random() * 0.16);
+    transit.sunRadius = baseRadius * 0.72;
+    transit.moonRadius = transit.sunRadius * p.moonScale;
+    transit.locked = false;
+    transit.lockTimer = 0;
+    transit.offsetY = (Math.random() * 2 - 1) * baseRadius * p.driftAmp;
+  }
+
+  function getMoonPos() {
+    const dist = transit.progress * transit.trackLen;
+    const cos = Math.cos(transit.angle);
+    const sin = Math.sin(transit.angle);
+    const px = -sin * transit.offsetY;
+    const py = cos * transit.offsetY;
+    return {
+      x: cx + cos * dist + px,
+      y: cy + sin * dist + py,
+    };
+  }
+
+  function getCurrentDriftUm() {
+    const moon = getMoonPos();
+    const moonToSun = Math.hypot(moon.x - cx, moon.y - cy);
+    const reticleToSun = Math.hypot(reticle.x - cx, reticle.y - cy);
+    const combinedPx = moonToSun * 0.78 + reticleToSun * 0.35;
+    return Math.round((combinedPx / Math.max(1, baseRadius)) * 1000) / 10;
+  }
+
+  function startGame() {
+    ensureAudio();
+    playSound('start');
+    mode = 'playing';
+    score = 0;
+    combo = 1;
+    bestCombo = 1;
+    integrity = 3;
+    measurements = 0;
+    totalErrorUm = 0;
+    phaseIndex = 0;
+    particles = [];
+    callouts = [];
+    ripples = [];
+    reticle.targetX = cx;
+    reticle.targetY = cy;
+    titleOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    spawnTransit();
+    updateHUD();
+    showToast('SNAP AT TOTALITY');
+  }
+
+  function endGame() {
+    mode = 'gameover';
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    const avgErr = measurements > 0 ? (totalErrorUm / measurements).toFixed(1) : '0.0';
+    finalScore.textContent = String(score);
+    finalBest.textContent = String(bestScore);
+    finalCombo.textContent = `x${bestCombo}`;
+    finalError.textContent = `${avgErr} µm`;
+    hud.classList.add('hidden');
+    gameoverOverlay.classList.remove('hidden');
+  }
+
+  function registerMiss(reason, x, y) {
+    integrity -= 1;
+    combo = 1;
+    shakeMag = 10;
+    flashAlpha = 0.24;
+    flashColor = '#ff6b7a';
+    playSound('miss');
+    spawnRipple(x, y, '#ff6b7a', transit.sunRadius * 0.6, transit.sunRadius * 2.1);
+    spawnCallout(x, y - 16, reason, 'INTEGRITY -1', '#ff6b7a');
+    updateHUD();
+
+    if (integrity <= 0) {
+      transit.locked = true;
+      transit.lockTimer = 0.45;
+      setTimeout(() => {
+        if (mode === 'playing' && integrity <= 0) endGame();
+      }, 420);
+    } else {
+      transit.locked = true;
+      transit.lockTimer = 0.42;
+    }
+  }
+
+  function attemptSnap() {
+    if (mode !== 'playing' || transit.locked) return;
+    ensureAudio();
+
+    const moon = getMoonPos();
+    const errorUm = getCurrentDriftUm();
+    measurements += 1;
+    totalErrorUm += errorUm;
+    reticle.snapGlow = 1;
+
+    transit.locked = true;
+    transit.lockTimer = 0.48;
+
+    if (errorUm <= 16) {
+      const gained = Math.round((200 - errorUm * 3) * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      hitstopTimer = 0.065;
+      shakeMag = 7;
+      flashAlpha = 0.32;
+      flashColor = '#fff3c4';
+      playSound('perfect');
+      spawnParticles(cx, cy, 34, '#f4c96b', 90, 320);
+      spawnParticles(cx, cy, 18, '#5ef2ff', 60, 220);
+      spawnRipple(cx, cy, '#f4c96b', transit.sunRadius * 0.85, transit.sunRadius * 2.8);
+      spawnCallout(cx, cy - 28, 'TOTALITY', `${errorUm.toFixed(1)} µm · +${gained}`, '#f4c96b');
+    } else if (errorUm <= 38) {
+      const gained = Math.round((120 - errorUm * 1.4) * combo);
+      score += gained;
+      combo = Math.min(12, combo + 1);
+      bestCombo = Math.max(bestCombo, combo);
+      shakeMag = 4;
+      flashAlpha = 0.14;
+      flashColor = '#5ef2ff';
+      playSound('good');
+      spawnParticles(moon.x, moon.y, 16, '#5ef2ff', 60, 200);
+      spawnRipple(moon.x, moon.y, '#5ef2ff', transit.sunRadius * 0.7, transit.sunRadius * 2.0);
+      spawnCallout(cx, cy - 28, 'ALIGNED', `${errorUm.toFixed(1)} µm · +${gained}`, '#5ef2ff');
+    } else if (errorUm <= 68) {
+      const gained = 35;
+      score += gained;
+      combo = 1;
+      playSound('ok');
+      spawnRipple(moon.x, moon.y, '#d6e0ff', transit.sunRadius * 0.7, transit.sunRadius * 1.6);
+      spawnCallout(cx, cy - 28, 'PENUMBRA', `${errorUm.toFixed(1)} µm · +${gained}`, '#d6e0ff');
+    } else {
+      registerMiss(`OFF BY ${errorUm.toFixed(1)} µm`, moon.x, moon.y);
+      return;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+
+    const nextPhase = currentPhase();
+    if (nextPhase > phaseIndex) {
+      phaseIndex = nextPhase;
+      showToast(PHASES[phaseIndex].name);
+    }
+    updateHUD();
+  }
+
+  function update(dt) {
+    elapsed += dt;
+
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toastEl.classList.remove('show');
+    }
+
+    if (hitstopTimer > 0) {
+      hitstopTimer -= dt;
+      return;
+    }
+
+    // Keyboard reticle nudge
+    const moveSpeed = 340;
+    if (keys.left) reticle.targetX -= moveSpeed * dt;
+    if (keys.right) reticle.targetX += moveSpeed * dt;
+    if (keys.up) reticle.targetY -= moveSpeed * dt;
+    if (keys.down) reticle.targetY += moveSpeed * dt;
+
+    const maxOff = baseRadius * 1.4;
+    reticle.targetX = Math.max(cx - maxOff, Math.min(cx + maxOff, reticle.targetX));
+    reticle.targetY = Math.max(cy - maxOff, Math.min(cy + maxOff, reticle.targetY));
+
+    const ease = 1 - Math.exp(-14 * dt);
+    reticle.x += (reticle.targetX - reticle.x) * ease;
+    reticle.y += (reticle.targetY - reticle.y) * ease;
+    reticle.pulse += dt * 2.2;
+    reticle.snapGlow = Math.max(0, reticle.snapGlow - dt * 2.8);
+
+    shakeMag = Math.max(0, shakeMag - dt * 28);
+    flashAlpha = Math.max(0, flashAlpha - dt * 1.15);
+
+    if (mode === 'title') {
+      // Gentle ambient eclipse loop behind title card
+      transit.angle = 0.25;
+      transit.offsetY = 0;
+      transit.progress = Math.sin(elapsed * 0.45) * 0.85;
+      transit.sunRadius = baseRadius * 0.78;
+      transit.moonRadius = transit.sunRadius * 0.96;
+    } else if (mode === 'playing') {
+      if (transit.locked) {
+        transit.lockTimer -= dt;
+        if (transit.lockTimer <= 0 && integrity > 0) {
+          spawnTransit();
+        }
+      } else {
+        transit.progress += transit.speed * dt;
+        if (transit.progress > 1.36) {
+          registerMiss('TRANSIT MISSED', cx, cy);
+        }
+      }
+      const drift = getCurrentDriftUm();
+      hudDrift.textContent = `${drift.toFixed(1)} µm`;
+      if (drift <= 16) hudDrift.style.color = '#f4c96b';
+      else if (drift <= 38) hudDrift.style.color = '#5ef2ff';
+      else hudDrift.style.color = '#d6e0ff';
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Ripples
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.life -= dt;
+      const t = 1 - Math.max(0, r.life / r.maxLife);
+      r.r = r.r + (r.targetR - r.r) * (dt * 6 + t * 0.04);
+      if (r.life <= 0) ripples.splice(i, 1);
+    }
+
+    // Callouts
+    for (let i = callouts.length - 1; i >= 0; i--) {
+      const c = callouts[i];
+      c.y -= 38 * dt;
+      c.life -= dt;
+      if (c.life <= 0) callouts.splice(i, 1);
+    }
+  }
+
+  function drawStars() {
+    for (const s of stars) {
+      const tw = 0.65 + 0.35 * Math.sin(elapsed * s.speed + s.twinkle);
+      ctx.fillStyle = `rgba(225, 236, 255, ${(s.a * tw).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawInstrumentRing() {
+    const outerR = baseRadius * 1.48;
+    const innerR = baseRadius * 1.24;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Subtle transit axis guide line
+    ctx.save();
+    ctx.rotate(transit.angle);
+    ctx.strokeStyle = 'rgba(244, 201, 107, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(-transit.trackLen * 1.25, transit.offsetY);
+    ctx.lineTo(transit.trackLen * 1.25, transit.offsetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Outer engraved degree ring
+    ctx.strokeStyle = 'rgba(244, 201, 107, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(94, 242, 255, 0.14)';
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Vernier tick marks
+    const ticks = 72;
+    for (let i = 0; i < ticks; i++) {
+      const a = (i / ticks) * Math.PI * 2 + elapsed * 0.02;
+      const major = i % 6 === 0;
+      const len = major ? 12 : 5;
+      ctx.strokeStyle = major ? 'rgba(244, 201, 107, 0.5)' : 'rgba(244, 201, 107, 0.2)';
+      ctx.lineWidth = major ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+      ctx.lineTo(Math.cos(a) * (outerR - len), Math.sin(a) * (outerR - len));
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawSunAndMoon() {
+    const sr = transit.sunRadius;
+    const moon = getMoonPos();
+    const mr = transit.moonRadius;
+    const dist = Math.hypot(moon.x - cx, moon.y - cy);
+    const totality = Math.max(0, 1 - dist / (sr * 1.2));
+
+    // Corona glow
+    const corona = ctx.createRadialGradient(cx, cy, sr * 0.72, cx, cy, sr * (2.15 + totality * 0.5));
+    corona.addColorStop(0, `rgba(255, 242, 198, ${(0.58 + totality * 0.32).toFixed(3)})`);
+    corona.addColorStop(0.28, `rgba(244, 184, 72, ${(0.36 + totality * 0.25).toFixed(3)})`);
+    corona.addColorStop(0.6, `rgba(217, 118, 38, ${(0.1 + totality * 0.1).toFixed(3)})`);
+    corona.addColorStop(1, 'rgba(5, 7, 14, 0)');
+    ctx.fillStyle = corona;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sr * (2.2 + totality * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sun disc
+    const sunGrad = ctx.createRadialGradient(cx - sr * 0.2, cy - sr * 0.2, sr * 0.1, cx, cy, sr);
+    sunGrad.addColorStop(0, '#fffdf0');
+    sunGrad.addColorStop(0.55, '#ffe394');
+    sunGrad.addColorStop(1, '#f0a63a');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Moon disc
+    ctx.save();
+    const moonGrad = ctx.createRadialGradient(moon.x - mr * 0.25, moon.y - mr * 0.25, mr * 0.1, moon.x, moon.y, mr);
+    moonGrad.addColorStop(0, '#182036');
+    moonGrad.addColorStop(0.85, '#070a14');
+    moonGrad.addColorStop(1, '#04060d');
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(moon.x, moon.y, mr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp rim light on moon during approach
+    ctx.strokeStyle = `rgba(255, 232, 166, ${(0.18 + totality * 0.65).toFixed(3)})`;
+    ctx.lineWidth = 1.5 + totality * 2;
+    ctx.beginPath();
+    ctx.arc(moon.x, moon.y, mr, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle diamond ring flare at near-totality
+    if (totality > 0.78) {
+      const flareAlpha = (totality - 0.78) / 0.22;
+      const fa = Math.atan2(moon.y - cy, moon.x - cx) + Math.PI;
+      const fx = cx + Math.cos(fa) * sr;
+      const fy = cy + Math.sin(fa) * sr;
+      const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 34 * flareAlpha + 12);
+      fg.addColorStop(0, `rgba(255, 255, 255, ${(flareAlpha * 0.95).toFixed(3)})`);
+      fg.addColorStop(0.35, `rgba(244, 201, 107, ${(flareAlpha * 0.55).toFixed(3)})`);
+      fg.addColorStop(1, 'rgba(244, 201, 107, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 34 * flareAlpha + 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawReticle() {
+    if (mode === 'title') return;
+
+    const r = transit.sunRadius * 1.08 + Math.sin(reticle.pulse) * 2.5;
+    const x = reticle.x;
+    const y = reticle.y;
+    const glow = reticle.snapGlow;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Crosshair lines
+    ctx.strokeStyle = glow > 0
+      ? `rgba(244, 201, 107, ${0.55 + glow * 0.4})`
+      : 'rgba(94, 242, 255, 0.48)';
+    ctx.lineWidth = 1.25;
+    const gap = r * 0.68;
+    const ext = r * 1.28;
+    ctx.beginPath();
+    ctx.moveTo(-ext, 0); ctx.lineTo(-gap, 0);
+    ctx.moveTo(gap, 0); ctx.lineTo(ext, 0);
+    ctx.moveTo(0, -ext); ctx.lineTo(0, -gap);
+    ctx.moveTo(0, gap); ctx.lineTo(0, ext);
+    ctx.stroke();
+
+    // Four vernier caliper arcs
+    ctx.strokeStyle = glow > 0 ? '#f4c96b' : '#5ef2ff';
+    ctx.lineWidth = 2 + glow * 2;
+    for (let i = 0; i < 4; i++) {
+      const start = i * (Math.PI / 2) + 0.24;
+      const end = start + 1.08;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, end);
+      ctx.stroke();
+    }
+
+    // Center micrometer dot
+    ctx.fillStyle = glow > 0 ? '#f4c96b' : '#5ef2ff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawEffects() {
+    for (const r of ripples) {
+      const a = Math.max(0, r.life / r.maxLife);
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = a * 0.7;
+      ctx.lineWidth = 2.5 * a;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const p of particles) {
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const c of callouts) {
+      const a = Math.max(0, c.life / c.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.textAlign = 'center';
+      ctx.font = '700 18px Georgia, serif';
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, c.x, c.y);
+      ctx.font = '600 11px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = 'rgba(238, 243, 255, 0.9)';
+      ctx.fillText(c.sub, c.x, c.y + 17);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeMag > 0.2) {
+      ctx.translate(
+        (Math.random() * 2 - 1) * shakeMag,
+        (Math.random() * 2 - 1) * shakeMag
+      );
+    }
+
+    ctx.clearRect(-20, -20, width + 40, height + 40);
+    drawStars();
+    drawInstrumentRing();
+    drawSunAndMoon();
+    drawReticle();
+    drawEffects();
+
+    if (flashAlpha > 0.01) {
+      ctx.fillStyle = flashColor;
+      ctx.globalAlpha = flashAlpha;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Event listeners
+  window.addEventListener('resize', resize);
+
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    reticle.targetX = e.clientX - rect.left;
+    reticle.targetY = e.clientY - rect.top;
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    reticle.targetX = e.clientX - rect.left;
+    reticle.targetY = e.clientY - rect.top;
+    if (mode === 'playing') attemptSnap();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (mode === 'playing') {
+        e.preventDefault();
+        attemptSnap();
+      } else if (e.code === 'Enter') {
+        startGame();
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+  });
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? 'SFX OFF' : 'SFX ON';
+  });
+
+  // Boot
+  resize();
+  hudBest.textContent = String(bestScore);
+  requestAnimationFrame(loop);
+})();
