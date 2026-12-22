@@ -384,14 +384,8 @@
     if (completed) {
       resultEyebrow.textContent = currentLevel === 2 ? 'LUNAR ALIGNMENT COMPLETE' : 'TUTORIAL COMPLETE';
       resultTitle.innerHTML = `${lvlLabel} <span>Completed</span>`;
-      if (currentLevel === 1) {
-        nextLevelBtn.classList.remove('hidden');
-        restartBtn.classList.add('hidden');
-      } else {
-        nextLevelBtn.classList.add('hidden');
-        restartBtn.classList.remove('hidden');
-        restartBtn.textContent = 'Play Again';
-      }
+      nextLevelBtn.classList.remove('hidden');
+      restartBtn.classList.add('hidden');
     } else {
       resultEyebrow.textContent = 'CALIBRATION LOST';
       resultTitle.innerHTML = `${lvlLabel} <span>Failed</span>`;
@@ -1233,8 +1227,12 @@
     else startGame();
   });
   nextLevelBtn.addEventListener('click', () => {
-    gameoverOverlay.classList.add('hidden');
-    level2Overlay.classList.remove('hidden');
+    if (currentLevel === 1) {
+      gameoverOverlay.classList.add('hidden');
+      level2Overlay.classList.remove('hidden');
+    } else {
+      showToast('Level 3 coming soon');
+    }
   });
 
   startLevel2Btn.addEventListener('click', startLevel2);
