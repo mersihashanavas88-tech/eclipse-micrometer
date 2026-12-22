@@ -13,6 +13,8 @@
   const hudDrift = document.getElementById('hud-drift');
   const pips = Array.from(document.querySelectorAll('.pip'));
   const muteBtn = document.getElementById('mute-btn');
+  const homeBtn = document.getElementById('home-btn');
+  const levelPills = Array.from(document.querySelectorAll('.level-pill'));
   const titleOverlay = document.getElementById('title-overlay');
   const howOverlay = document.getElementById('how-overlay');
   const controlsOverlay = document.getElementById('controls-overlay');
@@ -1701,12 +1703,66 @@
     if (mode === 'title') titleOverlay.classList.remove('hidden');
   }
 
-  startBtn.addEventListener('click', startGame);
+  function goHome() {
+    mode = 'title';
+    score = 0;
+    combo = 1;
+    integrity = 3;
+    titleOverlay.classList.remove('hidden');
+    howOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    if (level2Overlay) level2Overlay.classList.add('hidden');
+    if (level3Overlay) level3Overlay.classList.add('hidden');
+    if (level4Overlay) level4Overlay.classList.add('hidden');
+    if (level5Overlay) level5Overlay.classList.add('hidden');
+    hud.classList.add('hidden');
+    if (homeBtn) homeBtn.classList.add('hidden');
+    if (homeBest) homeBest.textContent = String(bestScore);
+  }
+
+  function showInGameHomeBtn() {
+    if (homeBtn) homeBtn.classList.remove('hidden');
+  }
+
+  startBtn.addEventListener('click', () => {
+    startGame();
+    showInGameHomeBtn();
+  });
   restartBtn.addEventListener('click', () => {
     if (currentLevel === 4) startLevel4();
     else if (currentLevel === 3) startLevel3();
     else if (currentLevel === 2) startLevel2();
     else startGame();
+    showInGameHomeBtn();
+  });
+
+  if (homeBtn) homeBtn.addEventListener('click', goHome);
+
+  levelPills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const lvl = Number(pill.dataset.level || 1);
+      score = 0;
+      combo = 1;
+      integrity = 3;
+      if (lvl === 1) {
+        startGame();
+        showInGameHomeBtn();
+      } else if (lvl === 2) {
+        startLevel2();
+        showInGameHomeBtn();
+      } else if (lvl === 3) {
+        startLevel3();
+        showInGameHomeBtn();
+      } else if (lvl === 4) {
+        startLevel4();
+        showInGameHomeBtn();
+      } else if (lvl === 5) {
+        titleOverlay.classList.add('hidden');
+        level5Overlay.classList.remove('hidden');
+        if (homeBtn) homeBtn.classList.add('hidden');
+      }
+    });
   });
   nextLevelBtn.addEventListener('click', () => {
     if (currentLevel === 1) {
